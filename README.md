@@ -1,7 +1,7 @@
 # Weather Dashboard
 
 <p align="center">
-  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S2-555555?style=flat-square" alt="Status" /></a>
+  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S3-555555?style=flat-square" alt="Status" /></a>
   <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/target-gold-0369a1?style=flat-square" alt="Target tier" /></a>
 </p>
 
@@ -47,12 +47,17 @@
 | `make test-py` | API tests, offline against recorded upstream responses |
 | `make lint-py` | Ruff lint and format check |
 | `make fixtures` | Re-record the upstream responses the tests replay (needs network) |
+| `make web-install` | Install the front end's locked dependencies |
+| `make dev` | Front end at <http://localhost:3000> on recorded mock data |
+| `make dev-live` | API on port 8000 plus the front end on port 3000, real weather |
+| `make mock` | Re-export the front end's mock data from the recorded API responses |
+| `make e2e` | Browser tests in Chromium and WebKit, phone and desktop, dark and light |
 | `make verify` | Every check that exists so far, the gate before any commit |
 
 - [x] S0. Course build tagged and moved to `legacy/`, before screenshot, plan
 - [x] S1. Gold repo shell (this README, Makefile, version pins, logs)
 - [x] S2. FastAPI service on the weather.gov JSON API, with caching
-- [ ] S3. Next.js front end in the Focus Dashboard style
+- [x] S3. Next.js front end in the Focus Dashboard style
 - [ ] S4. Forecast model selection and scoring
 - [ ] S5. AWS hosting declared in CloudFormation
 - [ ] S6. Gold controls (CI, Dependabot, scanning, branch protection, release)

@@ -1,7 +1,7 @@
 # Portable Makefile. Bash (not zsh) so it runs on Linux CI and macOS alike.
 SHELL := /bin/bash
 
-.PHONY: help venv legacy legacy-check api-dev test-py lint-py fixtures verify clean
+.PHONY: help venv legacy legacy-check api-dev test-py lint-py fixtures mock web-install dev dev-live lint-web typecheck test-web build e2e verify clean
 
 # The repo's pinned Python (.python-version), never whichever virtual environment the shell has
 # active. Falls back to python3.12, then python3, on machines without pyenv, such as Linux CI.
@@ -17,6 +17,15 @@ help:
 	@echo "make test-py       -- API tests, offline against recorded upstream responses"
 	@echo "make lint-py       -- ruff lint and format check on the API"
 	@echo "make fixtures      -- re-record the upstream responses the tests replay (needs network)"
+	@echo "make mock          -- re-export web/src/lib/mock.json from the recorded API responses"
+	@echo "make web-install   -- install the front end's locked dependencies (npm ci)"
+	@echo "make dev           -- front end at http://localhost:3000 on mock data"
+	@echo "make dev-live      -- API on :8000 plus the front end on :3000, real weather"
+	@echo "make lint-web      -- ESLint on the front end"
+	@echo "make typecheck     -- TypeScript, including the mock.json contract"
+	@echo "make test-web      -- front end unit tests (Vitest)"
+	@echo "make build         -- production static export to web/out"
+	@echo "make e2e           -- mock build in Chromium and WebKit, phone and desktop, dark and light"
 	@echo "make verify        -- every check that exists so far, the gate before any commit"
 	@echo "make clean         -- remove caches and build output"
 
@@ -49,11 +58,40 @@ lint-py: $(VPY)
 fixtures:
 	$(PYTHON) tools/record_fixtures.py
 
-# Grows with each sprint: S3 adds the front end gates.
-verify: $(VPY) lint-py test-py
+mock: $(VPY)
+	$(VPY) tools/export_mock.py
+
+web/node_modules:
+	cd web && npm ci --no-audit --no-fund
+
+web-install: web/node_modules
+
+dev: web/node_modules
+	cd web && npm run dev
+
+# Both servers in one terminal; Ctrl-C stops both.
+dev-live: $(VPY) web/node_modules
+	trap 'kill 0' EXIT; (cd api && ../$(VENV)/bin/uvicorn weather_api.main:app --port 8000) & (cd web && npm run dev:api)
+
+lint-web: web/node_modules
+	cd web && npm run lint
+
+typecheck: web/node_modules
+	cd web && npm run typecheck
+
+test-web: web/node_modules
+	cd web && npm test
+
+build: web/node_modules
+	cd web && npm run build
+
+e2e: web/node_modules
+	cd web && npm run build:mock && npm run e2e
+
+verify: $(VPY) lint-py test-py lint-web typecheck test-web e2e
 	PYTHONDONTWRITEBYTECODE=1 $(VPY) -m py_compile legacy/weather_app.py legacy/weather_scraper.py
 	@echo "ok verify"
 
 clean:
-	rm -rf .pytest_cache coverage out .next deploy/aws/.build
+	rm -rf .pytest_cache web/out web/.next web/e2e/shots deploy/aws/.build
 	find . -name __pycache__ -not -path './$(VENV)/*' -prune -exec rm -rf {} +

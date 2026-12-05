@@ -1,0 +1,37 @@
+{
+  "name": "weather-dashboard-web",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "NEXT_PUBLIC_DATA_MODE=mock next dev",
+    "dev:api": "NEXT_PUBLIC_DATA_MODE=api NEXT_PUBLIC_API_URL=http://localhost:8000 next dev",
+    "build": "next build && node scripts/csp-hash.mjs",
+    "build:mock": "NEXT_PUBLIC_DATA_MODE=mock next build && node scripts/csp-hash.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "node e2e/verify.mjs"
+  },
+  "dependencies": {
+    "next": "^16.3.5",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^10.10.0",
+    "globals": "^17.12.0",
+    "jsdom": "^30.0.1",
+    "playwright": "1.58.2",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.70.0",
+    "vitest": "^5.0.1"
+  }
+}

@@ -24,7 +24,7 @@ deploy/aws/packaged*.yaml
 deploy/aws/.build/
 
 # --- Test output -------------------------------------------------------------
-e2e/shots/
+**/e2e/shots/
 test-results/
 
 # --- OS and editor -----------------------------------------------------------

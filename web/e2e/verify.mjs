@@ -1,0 +1,154 @@
+// E2E gate: serve the mock static export and drive it in Chromium and WebKit, on a phone and a
+// desktop, in dark and light. Fails on page errors, CSP violations (the build-time meta CSP from
+// scripts/csp-hash.mjs), sideways page scroll, a panel wider than the screen, or any broken
+// behavior: first render, chart hover and keyboard readout, unit switch that survives a reload,
+// search with the URL updated, rain bars, the not-found message, and the table view.
+// Screenshots land in e2e/shots/ for review.
+import { createServer } from 'node:http'
+import { mkdir, readFile } from 'node:fs/promises'
+import { extname, join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium, webkit } from 'playwright'
+
+const root = fileURLToPath(new URL('../out/', import.meta.url))
+const shots = fileURLToPath(new URL('./shots/', import.meta.url))
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain' }
+
+const server = createServer(async (req, res) => {
+  let p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname))
+  if (p.endsWith('/')) p += 'index.html'
+  try {
+    const body = await readFile(join(root, p))
+    res.writeHead(200, { 'content-type': TYPES[extname(p)] ?? 'application/octet-stream' })
+    res.end(body)
+  } catch {
+    res.writeHead(404).end('not found')
+  }
+})
+await new Promise((r) => server.listen(0, '127.0.0.1', r))
+const base = `http://127.0.0.1:${server.address().port}/`
+await mkdir(shots, { recursive: true })
+
+const DEVICES = [
+  ['phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }],
+  ['desktop', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }],
+]
+const SCHEMES = ['dark', 'light']
+
+let failures = 0
+for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]]) {
+  const browser = await engine.launch()
+  for (const [device, opts] of DEVICES) {
+    for (const scheme of SCHEMES) {
+      const ctx = await browser.newContext({ ...opts, colorScheme: scheme })
+      const page = await ctx.newPage()
+      await page.addInitScript(() => {
+        window.__csp = []
+        document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`))
+      })
+      const errors = []
+      page.on('pageerror', (e) => errors.push(e.message))
+      page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+      const checks = {}
+      const step = async (name, fn) => {
+        try {
+          checks[name] = (await fn()) === true
+        } catch (e) {
+          checks[name] = false
+          errors.push(`${name}: ${e.message.split('\n')[0]}`)
+        }
+      }
+
+      await page.goto(base, { waitUntil: 'networkidle' })
+      await step('render', async () => {
+        await page.getByTestId('ready').waitFor({ timeout: 10000 })
+        const t = await page.getByTestId('now-temp').textContent()
+        const cards = await page.locator('.hour-card').count()
+        const line = await page.getByTestId('temp-line').getAttribute('d')
+        return t === '45°' && cards === 12 && (line?.length ?? 0) > 100
+      })
+      await step('layout', () =>
+        page.evaluate(() => {
+          const vw = window.innerWidth
+          const de = document.documentElement
+          const wide = [...document.querySelectorAll('.panel, .topbar')].filter((el) => {
+            const r = el.getBoundingClientRect()
+            return r.left < -1 || r.right > vw + 1
+          })
+          return de.scrollWidth <= vw && wide.length === 0
+        }),
+      )
+      await page.screenshot({ path: join(shots, `${engineName}-${device}-${scheme}.png`), fullPage: true })
+
+      await step('hover', async () => {
+        // A phone taps the chart; a desktop hovers it.
+        const hit = page.locator('.chart-wrap svg .hit').first()
+        if (opts.hasTouch) {
+          const box = await hit.boundingBox()
+          await hit.tap({ position: { x: box.width * 0.5, y: box.height * 0.5 } })
+        } else {
+          await hit.hover({ position: { x: 300, y: 100 } })
+        }
+        await page.waitForTimeout(300) // longer than a touch pointerleave, so a vanishing tip fails
+        const tip = await page.getByTestId('chart-tip').textContent({ timeout: 3000 })
+        if (opts.hasTouch) await page.locator('.chart-wrap svg').first().locator('.hit').screenshot({ path: join(shots, `${engineName}-phone-${scheme}-tap.png`) }).catch(() => {})
+        await page.mouse.move(0, 0)
+        return /°/.test(tip) && /precipitation/.test(tip)
+      })
+      await step('keyboard', async () => {
+        await page.locator('.chart-wrap').focus()
+        await page.keyboard.press('Escape') // clear any readout the tap left, so ArrowRight starts at hour 0
+        await page.keyboard.press('ArrowRight')
+        const tip = await page.getByTestId('chart-tip').textContent({ timeout: 3000 })
+        await page.keyboard.press('Escape')
+        return tip.includes('39°') // hour 0 in the recording
+      })
+      await step('units', async () => {
+        await page.getByTestId('unit-C').click()
+        const c = await page.getByTestId('now-temp').textContent()
+        await page.reload({ waitUntil: 'networkidle' })
+        await page.getByTestId('ready').waitFor()
+        const kept = await page.getByTestId('now-temp').textContent()
+        await page.getByTestId('unit-F').click()
+        return c === '7°' && kept === '7°'
+      })
+      await step('rain', async () => {
+        await page.getByTestId('search-input').fill('wet test')
+        await page.getByTestId('search-btn').click()
+        await page.waitForFunction(() => document.querySelectorAll('[data-testid="rain-bar"]').length > 0, null, { timeout: 5000 })
+        return new URL(page.url()).searchParams.get('q') === 'wet test'
+      })
+      if (device === 'desktop' && scheme === 'dark') {
+        await page.locator('.chart-wrap').scrollIntoViewIfNeeded()
+        const svg = page.locator('.chart-wrap svg').nth(1)
+        const box = await svg.boundingBox()
+        await page.mouse.move(box.x + box.width * 0.42, box.y + 40)
+        await page.getByTestId('hourly-chart').screenshot({ path: join(shots, `${engineName}-chart-rain-hover.png`) })
+        await page.mouse.move(0, 0)
+      }
+      await step('not-found', async () => {
+        await page.getByTestId('search-input').fill('nowhere')
+        await page.getByTestId('search-btn').click()
+        const msg = await page.getByTestId('error').textContent({ timeout: 3000 })
+        const kept = await page.getByTestId('ready').isVisible() // the last good forecast stays up
+        return /No US forecast found for "nowhere"/.test(msg) && kept
+      })
+      await step('table', async () => {
+        await page.locator('.table-panel summary').click()
+        const rows = await page.locator('.table-panel tbody tr').count()
+        const inside = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+        return rows === 48 && inside
+      })
+      const csp = await page.evaluate(() => window.__csp)
+      const bad = Object.values(checks).some((v) => !v) || errors.length > 0 || csp.length > 0
+      if (bad) failures++
+      const list = Object.entries(checks).map(([k, v]) => `${k} ${v ? 'ok' : 'FAIL'}`).join(', ')
+      console.log(`${bad ? 'FAIL' : 'ok  '} ${engineName} ${device} ${scheme}: ${list}, csp ${csp.length}, errors ${errors.length ? errors.join(' | ') : 0}`)
+      await ctx.close()
+    }
+  }
+  await browser.close()
+}
+server.close()
+console.log(failures ? `E2E FAILED: ${failures} case(s)` : 'E2E PASSED: Chromium and WebKit, phone and desktop, dark and light')
+process.exit(failures ? 1 : 0)

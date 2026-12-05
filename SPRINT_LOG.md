@@ -14,8 +14,8 @@ flowchart LR
 
   s0[S0<br/>Before preserved]:::done --> s1[S1<br/>Gold repo shell]:::done
   s1 --> s2[S2<br/>FastAPI service]:::done
-  s2 --> s3[S3<br/>Next.js front end]:::next
-  s3 --> s4[S4<br/>Model selection]
+  s2 --> s3[S3<br/>Next.js front end]:::done
+  s3 --> s4[S4<br/>Model selection]:::next
   s4 --> s5[S5<br/>AWS hosting]
   s5 --> s6[S6<br/>Gold controls]
   s6 --> s7[S7<br/>Before and after page]
@@ -52,3 +52,21 @@ flowchart LR
   real data in 0.8 to 1.8 s cold, and a repeat request in 1.5 ms from cache.
 - **Rollback.** `git revert` the S2 commit; `api/` and `tools/` are new and nothing else depends
   on them yet.
+
+## S3: Next.js front end (2026-12-05)
+
+- **Did.** `web/`: Next.js static export with the Focus Dashboard tokens, panels, and CSP hashing,
+  made responsive (one column on a phone, two from 900 px) and following the system light or dark
+  setting. Search with the query kept in the URL, a °F and °C switch that persists, current
+  conditions, the next 12 hours, a 48-hour temperature line and precipitation bar chart on one
+  shared time axis with a crosshair readout (mouse, touch, and arrow keys), and the full table view.
+  Mock mode reads `web/src/lib/mock.json`, exported from the API itself (`make mock`); a contract
+  test fails if it drifts. The API gained `feels_like_c` and `dewpoint_c` so the UI never converts.
+- **Verified.** ESLint, TypeScript, 12 Vitest tests, 22 API tests. Browser gate in Chromium and
+  WebKit, phone and desktop, dark and light (8 cases): render, no sideways scroll, chart hover and
+  tap, keyboard readout, unit switch surviving a reload, search updating the URL, rain bars, the
+  not-found message, and the table, with zero page errors and zero CSP violations. Chart colors pass
+  the palette validator on both theme surfaces. Live: the production build against the local API
+  loaded Boise, Seattle, and ZIP 83702 with real data in both engines.
+- **Rollback.** `git revert` the S3 commit; `web/` is new, and the two added API fields are
+  additive.

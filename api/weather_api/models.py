@@ -21,8 +21,10 @@ class Current(BaseModel):
     temp_f: int | None
     temp_c: int | None
     feels_like_f: int | None  # wind chill or heat index when either applies
+    feels_like_c: int | None
     humidity_pct: int | None
     dewpoint_f: int | None
+    dewpoint_c: int | None
     wind_mph: int | None
     wind_kmh: int | None
     wind_dir: str | None
