@@ -190,9 +190,11 @@ def get_weather_data_html_weather_gov(url):
         if len(cells) == 2:
             label = cells[0].get_text(strip=True)
             value = cells[1].get_text(strip=True)
-            if "Humidity" in label:
+            # Match labels exactly. The table also has "Wind Chill" (a temperature),
+            # and a substring match on "Wind" let that row overwrite the real speed.
+            if label == "Humidity":
                 humidity = value
-            if "Wind" in label:
+            elif label == "Wind Speed":
                 wind = value
     return {
         "temperature": temperature,
