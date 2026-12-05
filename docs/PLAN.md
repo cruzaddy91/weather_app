@@ -11,7 +11,7 @@ tagged, so the portfolio can show the same product about 19 months apart.
 | Front end | Next.js and TypeScript static export, Focus Dashboard tokens and panel layout | Same look, gates, and deploy path as Focus Dashboard |
 | API | Python, FastAPI; local `uvicorn`, AWS Lambda through Mangum | APIs are always Python (industry standard); one codebase runs in both places |
 | Weather data | api.weather.gov JSON (points, hourly forecast, latest station observation) | The course build scraped HTML pages, which broke when the markup changed |
-| Geocoding | US Census geocoder | Free, no key, US coverage matches weather.gov |
+| Geocoding | OpenStreetMap Nominatim, throttled to one request per second, cached 30 days | The US Census geocoder was the first pick but only matches street addresses; it returned nothing for "Boise, ID" (ERROR_LOG E3) |
 | Hosting | CloudFront plus private S3 for the site, API Gateway plus Lambda for the API | Matches Focus Dashboard and Yellowstone |
 | Before | `v0.1.0-course` (as presented) and `v0.1.1` (same app, dependency and wind fixes) | Honest before state, still runnable |
 
@@ -20,7 +20,7 @@ tagged, so the portfolio can show the same product about 19 months apart.
 ```mermaid
 flowchart LR
   UI[Next.js site on CloudFront]:::edge -->|GET /v1/weather?q=| API[FastAPI on Lambda]:::api
-  API --> GEO[Census geocoder]:::ext
+  API --> GEO[Nominatim geocoder]:::ext
   API --> PTS[weather.gov points]:::ext
   PTS --> HR[hourly forecast]:::ext
   PTS --> OBS[latest observation]:::ext

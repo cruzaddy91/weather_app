@@ -1,7 +1,7 @@
 # Weather Dashboard
 
 <p align="center">
-  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S1-555555?style=flat-square" alt="Status" /></a>
+  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S2-555555?style=flat-square" alt="Status" /></a>
   <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/target-gold-0369a1?style=flat-square" alt="Target tier" /></a>
 </p>
 
@@ -40,14 +40,18 @@
 
 | Command | What it does |
 | :-- | :-- |
-| `make venv` | Create `.venv` from the pinned Python and install the course build's requirements |
+| `make venv` | Create `.venv` from the pinned Python and install the course build and API requirements |
 | `make legacy` | Run the 2025 course build at <http://localhost:8501> |
 | `make legacy-check` | Run the course build headless and fail on any error (needs network) |
+| `make api-dev` | FastAPI with reload at <http://localhost:8000>, interactive docs at `/docs` |
+| `make test-py` | API tests, offline against recorded upstream responses |
+| `make lint-py` | Ruff lint and format check |
+| `make fixtures` | Re-record the upstream responses the tests replay (needs network) |
 | `make verify` | Every check that exists so far, the gate before any commit |
 
 - [x] S0. Course build tagged and moved to `legacy/`, before screenshot, plan
 - [x] S1. Gold repo shell (this README, Makefile, version pins, logs)
-- [ ] S2. FastAPI service on the weather.gov JSON API, with caching
+- [x] S2. FastAPI service on the weather.gov JSON API, with caching
 - [ ] S3. Next.js front end in the Focus Dashboard style
 - [ ] S4. Forecast model selection and scoring
 - [ ] S5. AWS hosting declared in CloudFormation
@@ -82,7 +86,7 @@ and retrospectives in [DEBRIEF_LOG.md](DEBRIEF_LOG.md).
 ```mermaid
 flowchart LR
   UI[Next.js site on CloudFront]:::edge -->|GET /v1/weather| API[FastAPI on Lambda]:::api
-  API --> GEO[Census geocoder]:::ext
+  API --> GEO[Nominatim geocoder]:::ext
   API --> NWS[weather.gov points, hourly, observation]:::ext
   API --> C[(Cache)]:::data
   API --> M[Forecast model]:::api
@@ -98,5 +102,5 @@ flowchart LR
 
 - [Rebuild plan](docs/PLAN.md)
 - [weather.gov API](https://www.weather.gov/documentation/services-web-api)
-- [US Census geocoder](https://geocoding.geo.census.gov/geocoder/)
+- [OpenStreetMap Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/)
 - [FastAPI](https://fastapi.tiangolo.com/)

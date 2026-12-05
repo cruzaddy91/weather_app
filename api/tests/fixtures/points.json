@@ -1,0 +1,112 @@
+{
+ "@context": [
+  "https://geojson.org/geojson-ld/geojson-context.jsonld",
+  {
+   "@version": "1.1",
+   "wx": "https://api.weather.gov/ontology#",
+   "s": "https://schema.org/",
+   "geo": "http://www.opengis.net/ont/geosparql#",
+   "unit": "http://codes.wmo.int/common/unit/",
+   "@vocab": "https://api.weather.gov/ontology#",
+   "geometry": {
+    "@id": "s:GeoCoordinates",
+    "@type": "geo:wktLiteral"
+   },
+   "city": "s:addressLocality",
+   "state": "s:addressRegion",
+   "distance": {
+    "@id": "s:Distance",
+    "@type": "s:QuantitativeValue"
+   },
+   "bearing": {
+    "@type": "s:QuantitativeValue"
+   },
+   "value": {
+    "@id": "s:value"
+   },
+   "unitCode": {
+    "@id": "s:unitCode",
+    "@type": "@id"
+   },
+   "forecastOffice": {
+    "@type": "@id"
+   },
+   "forecastGridData": {
+    "@type": "@id"
+   },
+   "publicZone": {
+    "@type": "@id"
+   },
+   "county": {
+    "@type": "@id"
+   }
+  }
+ ],
+ "id": "https://api.weather.gov/points/43.6166,-116.2009",
+ "type": "Feature",
+ "geometry": {
+  "type": "Point",
+  "coordinates": [
+   -116.2009,
+   43.6166
+  ]
+ },
+ "properties": {
+  "@id": "https://api.weather.gov/points/43.6166,-116.2009",
+  "@type": "wx:Point",
+  "cwa": "BOI",
+  "type": "land",
+  "forecastOffice": "https://api.weather.gov/offices/BOI",
+  "gridId": "BOI",
+  "gridX": 133,
+  "gridY": 86,
+  "forecast": "https://api.weather.gov/gridpoints/BOI/133,86/forecast",
+  "forecastHourly": "https://api.weather.gov/gridpoints/BOI/133,86/forecast/hourly",
+  "forecastGridData": "https://api.weather.gov/gridpoints/BOI/133,86",
+  "observationStations": "https://api.weather.gov/gridpoints/BOI/133,86/stations",
+  "relativeLocation": {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -116.2315964,
+     43.5980503
+    ]
+   },
+   "properties": {
+    "city": "Boise City",
+    "state": "ID",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 0
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 0
+    }
+   }
+  },
+  "forecastZone": "https://api.weather.gov/zones/forecast/IDZ014",
+  "county": "https://api.weather.gov/zones/county/IDC001",
+  "fireWeatherZone": "https://api.weather.gov/zones/fire/IDZ420",
+  "timeZone": "America/Boise",
+  "radarStation": "KCBX",
+  "astronomicalData": {
+   "sunrise": "2026-12-05T08:02:42-07:00",
+   "sunset": "2026-12-05T17:08:22-07:00",
+   "transit": "2026-12-05T12:35:32-07:00",
+   "civilTwilightBegin": "2026-12-05T07:30:26-07:00",
+   "civilTwilightEnd": "2026-12-05T17:40:37-07:00",
+   "nauticalTwilightBegin": "2026-12-05T06:54:32-07:00",
+   "nauticalTwilightEnd": "2026-12-05T18:16:32-07:00",
+   "astronomicalTwilightBegin": "2026-12-05T06:19:52-07:00",
+   "astronomicalTwilightEnd": "2026-12-05T18:51:12-07:00"
+  },
+  "nwr": {
+   "transmitter": "WXK68",
+   "sameCode": "016001",
+   "areaBroadcast": "https://api.weather.gov/radio/WXK68/broadcast",
+   "pointBroadcast": "https://api.weather.gov/points/43.6166,-116.2009/radio"
+  }
+ }
+}

@@ -13,8 +13,8 @@ flowchart LR
   classDef next fill:#2a2718,stroke:#e0b155,color:#ece9df
 
   s0[S0<br/>Before preserved]:::done --> s1[S1<br/>Gold repo shell]:::done
-  s1 --> s2[S2<br/>FastAPI service]:::next
-  s2 --> s3[S3<br/>Next.js front end]
+  s1 --> s2[S2<br/>FastAPI service]:::done
+  s2 --> s3[S3<br/>Next.js front end]:::next
   s3 --> s4[S4<br/>Model selection]
   s4 --> s5[S5<br/>AWS hosting]
   s5 --> s6[S6<br/>Gold controls]
@@ -38,3 +38,17 @@ flowchart LR
   `.gitignore`, and these three logs.
 - **Verified.** `make help` and `make verify`.
 - **Rollback.** `git revert` the S1 commit; nothing outside the repo changed.
+
+## S2: FastAPI service (2026-12-05)
+
+- **Did.** `api/weather_api`: Nominatim geocoding, weather.gov points, stations, hourly forecast,
+  and latest observation; Pydantic response models; unit normalization in one place; a TTL cache
+  (30 days for location lookups, 15 minutes for weather); hourly and observation fetched in
+  parallel; 404 for unknown or uncovered places, 502 for upstream failures; CORS limited to
+  configured origins; Mangum handler for Lambda. `tools/record_fixtures.py` records real responses.
+- **Verified.** 21 offline tests on recorded responses prove the call counts (5 cold, 0 warm, 2
+  after the 15-minute expiry), the parallel fetch (two calls in flight), unit conversions, and every
+  error path. Ruff lint and format clean. Live: Boise, Seattle, Missoula, and ZIP 83702 returned
+  real data in 0.8 to 1.8 s cold, and a repeat request in 1.5 ms from cache.
+- **Rollback.** `git revert` the S2 commit; `api/` and `tools/` are new and nothing else depends
+  on them yet.

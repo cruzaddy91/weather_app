@@ -1,0 +1,180 @@
+{
+ "@context": [
+  "https://geojson.org/geojson-ld/geojson-context.jsonld",
+  {
+   "@version": "1.1",
+   "wx": "https://api.weather.gov/ontology#",
+   "s": "https://schema.org/",
+   "geo": "http://www.opengis.net/ont/geosparql#",
+   "unit": "http://codes.wmo.int/common/unit/",
+   "@vocab": "https://api.weather.gov/ontology#",
+   "geometry": {
+    "@id": "s:GeoCoordinates",
+    "@type": "geo:wktLiteral"
+   },
+   "city": "s:addressLocality",
+   "state": "s:addressRegion",
+   "distance": {
+    "@id": "s:Distance",
+    "@type": "s:QuantitativeValue"
+   },
+   "bearing": {
+    "@type": "s:QuantitativeValue"
+   },
+   "value": {
+    "@id": "s:value"
+   },
+   "unitCode": {
+    "@id": "s:unitCode",
+    "@type": "@id"
+   },
+   "forecastOffice": {
+    "@type": "@id"
+   },
+   "forecastGridData": {
+    "@type": "@id"
+   },
+   "publicZone": {
+    "@type": "@id"
+   },
+   "county": {
+    "@type": "@id"
+   },
+   "observationStations": {
+    "@container": "@list",
+    "@type": "@id"
+   }
+  }
+ ],
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "id": "https://api.weather.gov/stations/KBOI",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -116.24053,
+     43.56704
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KBOI",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 860.1456
+    },
+    "stationIdentifier": "KBOI",
+    "name": "Boise Air Terminal",
+    "timeZone": "America/Boise",
+    "provider": "ASOS-HFM",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 6014.1470016091
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 199
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/IDZ014",
+    "county": "https://api.weather.gov/zones/county/IDC001",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/IDZ420"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/BOGI1",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -116.09685,
+     43.76377
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/BOGI1",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 1932.432
+    },
+    "stationIdentifier": "BOGI1",
+    "name": "BOGUS BASIN",
+    "timeZone": "America/Boise",
+    "provider": "MesoWest",
+    "subProvider": "SNOTEL",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 18814.555321984
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 30
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/IDZ013",
+    "county": "https://api.weather.gov/zones/county/IDC015",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/IDZ421"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KMAN",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -116.5231,
+     43.5813
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KMAN",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 772.9728
+    },
+    "stationIdentifier": "KMAN",
+    "name": "Nampa Municipal Airport",
+    "timeZone": "America/Boise",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 25073.60364041
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 260
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/IDZ012",
+    "county": "https://api.weather.gov/zones/county/IDC027",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/IDZ420"
+   }
+  }
+ ],
+ "observationStations": [
+  "https://api.weather.gov/stations/KBOI",
+  "https://api.weather.gov/stations/BOGI1",
+  "https://api.weather.gov/stations/KMAN",
+  "https://api.weather.gov/stations/KEUL",
+  "https://api.weather.gov/stations/TCFI1",
+  "https://api.weather.gov/stations/KMUO",
+  "https://api.weather.gov/stations/ITD36",
+  "https://api.weather.gov/stations/KONO",
+  "https://api.weather.gov/stations/FAFI",
+  "https://api.weather.gov/stations/KGNG",
+  "https://api.weather.gov/stations/KMYL",
+  "https://api.weather.gov/stations/KJER",
+  "https://api.weather.gov/stations/KREO",
+  "https://api.weather.gov/stations/KBKE",
+  "https://api.weather.gov/stations/KTWF",
+  "https://api.weather.gov/stations/OD128",
+  "https://api.weather.gov/stations/KBNO",
+  "https://api.weather.gov/stations/OD102"
+ ],
+ "pagination": {
+  "next": "https://api.weather.gov/stations?id%5B0%5D=BOGI1&id%5B1%5D=FAFI&id%5B2%5D=ITD36&id%5B3%5D=KBKE&id%5B4%5D=KBNO&id%5B5%5D=KBOI&id%5B6%5D=KEUL&id%5B7%5D=KGNG&id%5B8%5D=KJER&id%5B9%5D=KMAN&id%5B10%5D=KMUO&id%5B11%5D=KMYL&id%5B12%5D=KONO&id%5B13%5D=KREO&id%5B14%5D=KTWF&id%5B15%5D=OD102&id%5B16%5D=OD128&id%5B17%5D=TCFI1&cursor=eyJzIjo1MDB9"
+ }
+}
