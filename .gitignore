@@ -1,19 +1,34 @@
-# Python
+# --- Secrets -----------------------------------------------------------------
+# Real env files never ship. API settings live in SSM or ~/.config/weather-app/.
+.env
+.env.*
+!.env.example
+
+# --- Node and Next.js --------------------------------------------------------
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# --- Python ------------------------------------------------------------------
 __pycache__/
 *.py[cod]
-*$py.class
-
-# macOS
-.DS_Store
-.AppleDouble
-.LSOverride
-
-# Virtual Environment
-venv/
 .venv/
-env/
-ENV/
+venv/
+.pytest_cache/
 
-# IDE
+# --- Deploy ------------------------------------------------------------------
+deploy/aws/packaged*.yaml
+deploy/aws/.build/
+
+# --- Test output -------------------------------------------------------------
+e2e/shots/
+test-results/
+
+# --- OS and editor -----------------------------------------------------------
+.DS_Store
+*.swp
 .vscode/
-.idea/ 
+.idea/

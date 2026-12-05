@@ -1,50 +1,102 @@
 # Weather Dashboard
 
-A Streamlit application that provides current weather information and historical trends for user-specified locations.
+<p align="center">
+  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S1-555555?style=flat-square" alt="Status" /></a>
+  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/target-gold-0369a1?style=flat-square" alt="Target tier" /></a>
+</p>
 
-## Features
+<p align="center"><strong>Current conditions, hourly forecast, and a scored forecast model for any US location</strong> · public · <code>weather-app</code></p>
 
-- Current weather display (temperature, humidity, wind speed, conditions)
-- Historical weather trends visualization
-- Location-based weather data
-- Interactive date range selection for historical data
+---
 
-## Installation
+## Contents
 
-1. Clone this repository:
-```bash
-git clone <repository-url>
-cd <repository-name>
+| Section | Purpose |
+| :-- | :-- |
+| [Overview](#overview) | One-screen summary |
+| [Workflow](#workflow) | Commands and the verify gate |
+| [Deep dive](#deep-dive) | Before and after, logs |
+| [Architecture](#architecture) | How data reaches the screen |
+| [References](#references) | Plan and data sources |
+
+---
+
+## Overview
+
+| Field | Value |
+| :-- | :-- |
+| **Audience** | Anyone checking the weather, plus portfolio reviewers |
+| **Goal** | Rebuild the spring 2025 DATA 360 final project to the workspace Gold standard |
+| **Owner** | Addy Cruz |
+
+> [!IMPORTANT]
+> The course build is kept unchanged in [`legacy/`](legacy/) and tagged `v0.1.0-course`, so the
+> before and after can be compared honestly. `v0.1.1` is the same build with two fixes from
+> 2026-12-05 (dependency pins and the wind speed row).
+
+---
+
+## Workflow
+
+| Command | What it does |
+| :-- | :-- |
+| `make venv` | Create `.venv` from the pinned Python and install the course build's requirements |
+| `make legacy` | Run the 2025 course build at <http://localhost:8501> |
+| `make legacy-check` | Run the course build headless and fail on any error (needs network) |
+| `make verify` | Every check that exists so far, the gate before any commit |
+
+- [x] S0. Course build tagged and moved to `legacy/`, before screenshot, plan
+- [x] S1. Gold repo shell (this README, Makefile, version pins, logs)
+- [ ] S2. FastAPI service on the weather.gov JSON API, with caching
+- [ ] S3. Next.js front end in the Focus Dashboard style
+- [ ] S4. Forecast model selection and scoring
+- [ ] S5. AWS hosting declared in CloudFormation
+- [ ] S6. Gold controls (CI, Dependabot, scanning, branch protection, release)
+- [ ] S7. Portfolio before and after page
+
+---
+
+## Deep dive
+
+<details>
+<summary><strong>Expand: before and after</strong></summary>
+
+| | 2025 course build | Rebuild |
+| :-- | :-- | :-- |
+| Data | scraped weather.gov HTML | weather.gov JSON API |
+| Shape | one 1,355-line Streamlit file | FastAPI service plus Next.js site |
+| Tests | none | unit, contract, and browser tests in CI |
+| Hosting | Streamlit Community Cloud | AWS, declared in CloudFormation |
+
+The 2025 screen is saved at [docs/before/dashboard-2025.png](docs/before/dashboard-2025.png).
+
+</details>
+
+Sprint history is in [SPRINT_LOG.md](SPRINT_LOG.md), every error in [ERROR_LOG.md](ERROR_LOG.md),
+and retrospectives in [DEBRIEF_LOG.md](DEBRIEF_LOG.md).
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI[Next.js site on CloudFront]:::edge -->|GET /v1/weather| API[FastAPI on Lambda]:::api
+  API --> GEO[Census geocoder]:::ext
+  API --> NWS[weather.gov points, hourly, observation]:::ext
+  API --> C[(Cache)]:::data
+  API --> M[Forecast model]:::api
+  classDef edge fill:#17242a,stroke:#98c1cf,color:#ece9df
+  classDef api fill:#2a2718,stroke:#e0b155,color:#ece9df
+  classDef ext fill:#1e2a3a,stroke:#60a5fa,color:#ece9df
+  classDef data fill:#152a1d,stroke:#5fd98d,color:#ece9df
 ```
 
-2. Install the required dependencies:
-```bash
-pip install -r requirements.txt
-```
+---
 
-## Usage
+## References
 
-1. Run the Streamlit app:
-```bash
-streamlit run app.py
-```
-
-2. Open your web browser and navigate to the URL shown in the terminal (typically http://localhost:8501)
-
-3. Enter a city name or ZIP code in the sidebar to view weather information
-
-## Data Sources
-
-This app uses data from the National Weather Service API (weather.gov).
-
-## Note
-
-This is a demo application. For production use, you would need to:
-- Implement proper geocoding for location to coordinates conversion
-- Add error handling for API rate limits
-- Consider using a paid weather API for more reliable data
-- Add caching to reduce API calls
-
-## License
-
-MIT License 
+- [Rebuild plan](docs/PLAN.md)
+- [weather.gov API](https://www.weather.gov/documentation/services-web-api)
+- [US Census geocoder](https://geocoding.geo.census.gov/geocoder/)
+- [FastAPI](https://fastapi.tiangolo.com/)
