@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { linePath, linear, nearestIndex, niceDomain, slotWidth, slotX, tickStep, ticks, type Box } from '@/lib/chart'
-import { dayLabel, deg, hourLabel, pct, startsDay, temp } from '@/lib/format'
+import { dayLabel, deg, hourLabel, modelTemps, pct, startsDay, temp } from '@/lib/format'
 import type { Unit, Weather } from '@/lib/types'
 
 // Two charts on one shared time axis: temperature as a line, chance of precipitation as bars.
@@ -32,8 +32,10 @@ export function HourlyChart({ wx, unit }: { wx: Weather; unit: Unit }) {
   const n = hours.length
 
   const temps = hours.map((h) => temp(h, unit))
+  const model = modelTemps(wx, unit)
+  const hasModel = model.some((v) => v !== null)
   const known = temps.filter((v): v is number => v !== null)
-  const domain = niceDomain(known, unit === 'F' ? 5 : 2)
+  const domain = niceDomain([...known, ...model.filter((v): v is number => v !== null)], unit === 'F' ? 5 : 2)
   const step = tickStep(domain, 4)
 
   const left = 40
@@ -97,7 +99,15 @@ export function HourlyChart({ wx, unit }: { wx: Weather; unit: Unit }) {
       >
         {width > 0 && (
           <>
-            <p className="chart-title">Temperature, °{unit}</p>
+            <div className="chart-head">
+              <p className="chart-title">Temperature, °{unit}</p>
+              {hasModel && (
+                <ul className="legend" aria-label="Lines">
+                  <li><i className="key key-temp" />NWS forecast</li>
+                  <li><i className="key key-model" />Our model, {wx.model!.station}</li>
+                </ul>
+              )}
+            </div>
             <svg width={width} height={TEMP_H} role="img" aria-label={`Temperature from ${deg(known[0] ?? null)} to ${deg(known.at(-1) ?? null)}`}>
               {backdrop(TEMP_H - tBox.bottom, tBox.top)}
               {ticks(domain, step).map((t) => (
@@ -107,6 +117,7 @@ export function HourlyChart({ wx, unit }: { wx: Weather; unit: Unit }) {
                 </g>
               ))}
               <path className="temp-line" d={linePath(temps, x, yT)} data-testid="temp-line" />
+              {hasModel && <path className="model-line" d={linePath(model, x, yT)} data-testid="model-line" />}
               {hours.map((hr, i) =>
                 i === 0 || startsDay(hours, i, tz) ? (
                   <text key={`day${i}`} className="day-label" x={(i === 0 ? left : x(i) - sw / 2) + 5} y={TEMP_H - tBox.bottom - 6}>
@@ -115,10 +126,11 @@ export function HourlyChart({ wx, unit }: { wx: Weather; unit: Unit }) {
                 ) : null,
               )}
               {[hiI, loI].filter((i, k, a) => i >= 0 && a.indexOf(i) === k).map((i) => (
-                <text key={i} className="direct-label" x={x(i)} y={yT(temps[i]!) + (i === hiI ? -10 : 18)} textAnchor="middle">
+                <text key={i} className="direct-label" x={x(i) < left + 40 ? x(i) - 4 : x(i) > width - right - 40 ? x(i) + 4 : x(i)} y={yT(temps[i]!) + (i === hiI ? -10 : 18)} textAnchor={x(i) < left + 40 ? 'start' : x(i) > width - right - 40 ? 'end' : 'middle'}>
                   {i === hiI ? 'High' : 'Low'} {deg(temps[i])}
                 </text>
               ))}
+              {hover !== null && hasModel && model[hover] !== null && <circle className="model-dot" cx={x(hover)} cy={yT(model[hover]!)} r={5} />}
               {hover !== null && (
                 <>
                   <line className="crosshair" x1={x(hover)} x2={x(hover)} y1={tBox.top} y2={TEMP_H - tBox.bottom} />
@@ -163,7 +175,10 @@ export function HourlyChart({ wx, unit }: { wx: Weather; unit: Unit }) {
             {h && (
               <div className="tip" data-testid="chart-tip" role="status" style={{ left: tipLeft }}>
                 <span className="tip-time">{dayLabel(h.start, tz)} {hourLabel(h.start, tz)}</span>
-                <span className="tip-row"><i className="key key-temp" /><strong>{deg(temp(h, unit))}</strong> temperature</span>
+                <span className="tip-row"><i className="key key-temp" /><strong>{deg(temp(h, unit))}</strong> NWS forecast</span>
+                {hasModel && model[hover!] !== null && (
+                  <span className="tip-row"><i className="key key-model" /><strong>{deg(model[hover!])}</strong> our model</span>
+                )}
                 <span className="tip-row"><i className="key key-rain" /><strong>{pct(h.precip_pct)}</strong> precipitation</span>
                 <span className="tip-short">{h.short}</span>
               </div>

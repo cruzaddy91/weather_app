@@ -68,7 +68,7 @@
     "stationIdentifier": "KBOI",
     "name": "Boise Air Terminal",
     "timeZone": "America/Boise",
-    "provider": "ASOS-HFM",
+    "provider": "ASOS",
     "subProvider": "",
     "distance": {
      "unitCode": "wmoUnit:m",
@@ -151,6 +151,531 @@
     "forecast": "https://api.weather.gov/zones/forecast/IDZ012",
     "county": "https://api.weather.gov/zones/county/IDC027",
     "fireWeatherZone": "https://api.weather.gov/zones/fire/IDZ420"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KEUL",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -116.63017,
+     43.64055
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KEUL",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 737.9208
+    },
+    "stationIdentifier": "KEUL",
+    "name": "Caldwell - Caldwell Industrial Airport",
+    "timeZone": "America/Boise",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 33436.122359117
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 274
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/IDZ012",
+    "county": "https://api.weather.gov/zones/county/IDC027",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/IDZ420"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/TCFI1",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -115.91153,
+     43.93958
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/TCFI1",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 1415.796
+    },
+    "stationIdentifier": "TCFI1",
+    "name": "TOWN CREEK",
+    "timeZone": "America/Boise",
+    "provider": "RAWS",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 43300.846317346
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 34
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/IDZ013",
+    "county": "https://api.weather.gov/zones/county/IDC015",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/IDZ421"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KMUO",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -115.86667,
+     43.05
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KMUO",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 912.876
+    },
+    "stationIdentifier": "KMUO",
+    "name": "Mountain Home Air Force Base",
+    "timeZone": "America/Boise",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 69196.800007807
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 155
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/IDZ014",
+    "county": "https://api.weather.gov/zones/county/IDC039",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/IDZ424"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/ITD36",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -116.08926,
+     44.30107
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/ITD36",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 1402.9944
+    },
+    "stationIdentifier": "ITD36",
+    "name": "Smiths Ferry",
+    "timeZone": "America/Boise",
+    "provider": "ITD",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 76616.422229396
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 7
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/IDZ011",
+    "county": "https://api.weather.gov/zones/county/IDC085",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/IDZ403"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KONO",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -117.00808,
+     44.01424
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KONO",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 665.988
+    },
+    "stationIdentifier": "KONO",
+    "name": "Ontario Municipal Airport",
+    "timeZone": "America/Boise",
+    "provider": "ASOS-HFM",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 77331.371382058
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 304
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/ORZ064",
+    "county": "https://api.weather.gov/zones/county/ORC045",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/ORZ673"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/FAFI",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.825,
+     43.30833
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/FAFI",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 1535.8872
+    },
+    "stationIdentifier": "FAFI",
+    "name": "FAIRFIELD",
+    "timeZone": "America/Boise",
+    "provider": "MesoWest",
+    "subProvider": "AGRIMET",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 117419.34904314
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 106
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/IDZ028",
+    "county": "https://api.weather.gov/zones/county/IDC025",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/IDZ421"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KGNG",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.76516,
+     42.91716
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KGNG",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 1137.5136
+    },
+    "stationIdentifier": "KGNG",
+    "name": "Gooding Municipal Airport",
+    "timeZone": "America/Boise",
+    "provider": "NonFedAWOS",
+    "subProvider": "TG",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 140965.86706522
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 123
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/IDZ016",
+    "county": "https://api.weather.gov/zones/county/IDC047",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/IDZ424"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KMYL",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -116.09978,
+     44.89425
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KMYL",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 1530.096
+    },
+    "stationIdentifier": "KMYL",
+    "name": "McCall Airport",
+    "timeZone": "America/Boise",
+    "provider": "ASOS-HFM",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 142202.65852909
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 3
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/IDZ011",
+    "county": "https://api.weather.gov/zones/county/IDC085",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/IDZ401"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KJER",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.45469,
+     42.72736
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KJER",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 1225.9056
+    },
+    "stationIdentifier": "KJER",
+    "name": "Jerome County Airport",
+    "timeZone": "America/Boise",
+    "provider": "ASOS",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 173799.57434191
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 124
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/IDZ016",
+    "county": "https://api.weather.gov/zones/county/IDC053",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/IDZ424"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KREO",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -117.88543,
+     42.57766
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KREO",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 1235.3544
+    },
+    "stationIdentifier": "KREO",
+    "name": "Rome State Airport",
+    "timeZone": "America/Boise",
+    "provider": "ASOS",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 178205.66743731
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 230
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/ORZ063",
+    "county": "https://api.weather.gov/zones/county/ORC045",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/ORZ672"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KBKE",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -117.80987,
+     44.84302
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KBKE",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 1024.128
+    },
+    "stationIdentifier": "KBKE",
+    "name": "Baker Municipal Airport",
+    "timeZone": "America/Los_Angeles",
+    "provider": "ASOS",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 186220.76094125
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 317
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/ORZ062",
+    "county": "https://api.weather.gov/zones/county/ORC001",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/ORZ675"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KTWF",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -114.47739,
+     42.4785
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KTWF",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 1268.8824
+    },
+    "stationIdentifier": "KTWF",
+    "name": "Joslin Field - Magic Valley Regional Airport",
+    "timeZone": "America/Boise",
+    "provider": "ASOS",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 189766.49237481
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 131
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/IDZ016",
+    "county": "https://api.weather.gov/zones/county/IDC083",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/IDZ426"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/OD128",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -118.16314,
+     44.71702
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/OD128",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 1293.876
+    },
+    "stationIdentifier": "OD128",
+    "name": "OR7 SB at Sumpter MP 25.07",
+    "timeZone": "America/Los_Angeles",
+    "provider": "MesoWest",
+    "subProvider": "ODOT",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 197610.49895512
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 308
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/ORZ062",
+    "county": "https://api.weather.gov/zones/county/ORC001",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/ORZ699"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KBNO",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -118.95791,
+     43.59488
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KBNO",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 1261.872
+    },
+    "stationIdentifier": "KBNO",
+    "name": "Burns Municipal Airport",
+    "timeZone": "America/Los_Angeles",
+    "provider": "ASOS",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 220780.10017984
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 270
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/ORZ061",
+    "county": "https://api.weather.gov/zones/county/ORC025",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/ORZ670"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/OD102",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -119.50367,
+     43.54253
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/OD102",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 1285.9512
+    },
+    "stationIdentifier": "OD102",
+    "name": "US20 WB at Riley MP104",
+    "timeZone": "America/Los_Angeles",
+    "provider": "MesoWest",
+    "subProvider": "ODOT",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 264948.36592438
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 269
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/ORZ061",
+    "county": "https://api.weather.gov/zones/county/ORC025",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/ORZ698"
    }
   }
  ],

@@ -42,9 +42,23 @@ class Hour(BaseModel):
     short: str
 
 
+class ModelHour(BaseModel):
+    start: str
+    temp_f: int | None
+    temp_c: int | None
+
+
+class ModelForecast(BaseModel):
+    name: str
+    station: str  # the forecast is for this airport station, not the exact searched point
+    issued: str  # the observation hour the forecast starts from
+    hours: list[ModelHour]
+
+
 class Weather(BaseModel):
     location: Location
     current: Current
     hourly: list[Hour]
+    model: ModelForecast | None = None  # None when the model or 24 h of observations is unavailable
     cached: bool
     source: str = "National Weather Service (api.weather.gov); geocoding by OpenStreetMap Nominatim"

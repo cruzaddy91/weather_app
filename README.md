@@ -1,7 +1,7 @@
 # Weather Dashboard
 
 <p align="center">
-  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S4-555555?style=flat-square" alt="Status" /></a>
+  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S5a-555555?style=flat-square" alt="Status" /></a>
   <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/target-gold-0369a1?style=flat-square" alt="Target tier" /></a>
 </p>
 
@@ -61,9 +61,13 @@
 - [x] S2. FastAPI service on the weather.gov JSON API, with caching
 - [x] S3. Next.js front end in the Focus Dashboard style
 - [x] S4. Forecast model selection and scoring ([ADR 0001](docs/decisions/0001-forecast-model.md))
-- [ ] S5. AWS hosting declared in CloudFormation
-- [ ] S6. Gold controls (CI, Dependabot, scanning, branch protection, release)
-- [ ] S7. Portfolio before and after page
+- [x] S5a. Serve the model beside the NWS forecast
+- [ ] S5b. Ingestion pipeline (ETL) with scheduling and NWS scoring
+- [ ] S5c. Connections layer: retries, circuit breaker, structured logs, deep health
+- [ ] S5d. Performance: vectorized features and bounded parallel fetch, benchmarked
+- [ ] S6. AWS hosting and transfer security, declared in CloudFormation
+- [ ] S7. Gold controls (CI, Dependabot, scanning, branch protection, release)
+- [ ] S8. Portfolio before and after page, with measured numbers
 
 ---
 

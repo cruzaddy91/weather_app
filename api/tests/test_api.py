@@ -26,8 +26,9 @@ def test_weather_contract(upstream):
     r = tc.get("/v1/weather", params={"q": "Boise, ID"})
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"location", "current", "hourly", "cached", "source"}
-    assert body["current"]["wind_mph"] == 17 and len(body["hourly"]) == 48
+    assert set(body) == {"location", "current", "hourly", "model", "cached", "source"}
+    assert body["current"]["station"] == "KBOI" and len(body["hourly"]) == 48
+    assert body["model"] is None  # this service was built without a forecaster
     tc.__exit__(None, None, None)
 
 

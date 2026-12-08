@@ -10,6 +10,12 @@ import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright'
 
+// Expected values come from the same recording the mock build serves, never hard-coded.
+const MOCK = JSON.parse(await readFile(fileURLToPath(new URL('../src/lib/mock.json', import.meta.url)), 'utf8'))
+const NOW_F = `${MOCK.current.temp_f}°`
+const NOW_C = `${MOCK.current.temp_c}°`
+const HOUR0_F = `${MOCK.hourly[0].temp_f}°`
+
 const root = fileURLToPath(new URL('../out/', import.meta.url))
 const shots = fileURLToPath(new URL('./shots/', import.meta.url))
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain' }
@@ -65,7 +71,9 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
         const t = await page.getByTestId('now-temp').textContent()
         const cards = await page.locator('.hour-card').count()
         const line = await page.getByTestId('temp-line').getAttribute('d')
-        return t === '45°' && cards === 12 && (line?.length ?? 0) > 100
+        const model = await page.getByTestId('model-line').getAttribute('d')
+        const legend = await page.locator('.legend').textContent()
+        return t === NOW_F && cards === 12 && (line?.length ?? 0) > 100 && (model?.length ?? 0) > 50 && legend.includes(MOCK.model.station)
       })
       await step('layout', () =>
         page.evaluate(() => {
@@ -101,7 +109,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
         await page.keyboard.press('ArrowRight')
         const tip = await page.getByTestId('chart-tip').textContent({ timeout: 3000 })
         await page.keyboard.press('Escape')
-        return tip.includes('39°') // hour 0 in the recording
+        return tip.includes(HOUR0_F)
       })
       await step('units', async () => {
         await page.getByTestId('unit-C').click()
@@ -110,7 +118,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
         await page.getByTestId('ready').waitFor()
         const kept = await page.getByTestId('now-temp').textContent()
         await page.getByTestId('unit-F').click()
-        return c === '7°' && kept === '7°'
+        return c === NOW_C && kept === NOW_C
       })
       await step('rain', async () => {
         await page.getByTestId('search-input').fill('wet test')
@@ -137,7 +145,8 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
         await page.locator('.table-panel summary').click()
         const rows = await page.locator('.table-panel tbody tr').count()
         const inside = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
-        return rows === 48 && inside
+        const modelCol = await page.locator('.table-panel thead th', { hasText: 'Our model' }).count()
+        return rows === 48 && inside && modelCol === 1
       })
       const csp = await page.evaluate(() => window.__csp)
       const bad = Object.values(checks).some((v) => !v) || errors.length > 0 || csp.length > 0

@@ -27,11 +27,13 @@ FEATURES = ["t0", *[f"t_lag{k}" for k in LAGS], "dew0", "spread0", "wind0", "alt
 ]
 
 
-def rows(hourly: pd.DataFrame, tz: str, leads=LEADS, origin_every: int = 1) -> pd.DataFrame:
+def rows(hourly: pd.DataFrame, tz: str, leads=LEADS, origin_every: int = 1, serving: bool = False) -> pd.DataFrame:
     """One row per (origin, lead) with features, the target, and the origin and target times.
 
     hourly: one row per UTC hour (data.parse output). Rows with no temperature at the origin or the
     target are dropped; other gaps stay NaN (gradient boosting handles them; ridge imputes).
+    serving=True keeps rows whose target is still in the future (unknown y); the API uses this, so
+    training and serving share one feature function and cannot drift apart.
     """
     t = hourly["temp_f"]
     base = pd.DataFrame(index=hourly.index)
@@ -69,7 +71,7 @@ def rows(hourly: pd.DataFrame, tz: str, leads=LEADS, origin_every: int = 1) -> p
     df["local_hour"], df["local_doy"] = local.dt.hour, doy
     df["origin_local_hour"] = df["origin"].dt.tz_convert(tz).dt.hour
     df["origin_local_doy"] = df["origin"].dt.tz_convert(tz).dt.dayofyear
-    df = df.dropna(subset=["t0", "y"])
+    df = df.dropna(subset=["t0"] if serving else ["t0", "y"])
     return df.astype({c: "float32" for c in FEATURES if c != "lead"})
 
 

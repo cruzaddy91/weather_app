@@ -61,9 +61,31 @@ Each step is one deliverable, one check that proves it, and one local commit. Ne
 | S2 | FastAPI service: geocode, points, hourly, observation, caching, Pydantic models | pytest with recorded responses, no network |
 | S3 | Next.js front end in Focus Dashboard style, mock data mode | Playwright, Chromium and WebKit, phone and desktop |
 | S4 | Model: baselines, candidate, time-split scoring, decision note | pytest plus the scoring report |
-| S5 | AWS: CloudFormation for S3, CloudFront, API Gateway, Lambda | live smoke test in both engines |
-| S6 | Gold controls: CI, Dependabot, secret scan, CodeQL, branch protection, `v1.0.0` release | green CI on `main` |
-| S7 | Portfolio before and after page: the 2025 build next to the rebuild | site smoke tests |
+| S5a | Serve the model: 8 days of observations, same feature code as training, model line on the chart | parity test (weather.gov vs IEM), 30 API tests, browser gate |
+| S5b | Ingestion pipeline (ETL), local first: scheduled extract, transform, load, and NWS scoring | idempotent rerun test, scoreboard numbers |
+| S5c | Connections layer: one upstream client, retries with backoff and jitter, circuit breaker, structured logs, deep health | fault-injection tests |
+| S5d | Performance: vectorized features, bounded parallel fetch, measured before and after | benchmark report |
+| S6 | AWS and security: CloudFormation for S3, CloudFront, API Gateway, container Lambda, EventBridge Scheduler | live smoke test in both engines |
+| S7 | Gold controls: CI, Dependabot, secret scan, CodeQL, branch protection, `v1.0.0` release | green CI on `main` |
+| S8 | Portfolio before and after page: the 2025 build next to the rebuild, with measured numbers | site smoke tests |
+
+## Engineering depth (the point of the before and after)
+
+The new look is the visible part. The case the portfolio page makes is that the system underneath
+changed, and every claim carries a number measured the same way before and after.
+
+| Area | 2025 course build | Rebuild deliverable | Proof |
+| :-- | :-- | :-- | :-- |
+| Data acquisition | Scrapes HTML on every page view, no cache | JSON API, layered TTL cache, conditional requests, routine-report selection | upstream calls per view, cold and warm latency |
+| Pipeline (ETL) | None | Scheduled extract of forecasts and observations, transform with the parity-tested code, load as partitioned Parquet; idempotent and checkpointed | rerun produces identical output; row counts reconcile |
+| Parallelism | Sequential requests | asyncio with a semaphore per upstream host; process pool for CPU-bound feature builds | wall time at 1, 4, 16 workers |
+| Scheduling | None | EventBridge Scheduler for the pipeline; inside a run, a priority queue ordered by staleness, a token bucket per host (the weather.gov and Nominatim limits), backpressure | queue and rate-limit tests with a fake clock |
+| Algorithms | Row loops | Vectorized NumPy: rolling means from cumulative sums (O(1) per window), sliding-window lags, streaming MAE for the scoreboard | benchmark before and after on the same data |
+| Connections | Inline `requests.get` calls | One typed client per upstream: timeouts, retries with backoff and jitter, circuit breaker, request IDs, structured JSON logs, `/v1/health/deep` | fault injection: timeouts, 5xx, malformed bodies |
+| Transfer security | Plain fetches, no headers policy | TLS only, private S3 with origin access control, encryption at rest, least-privilege IAM per function, CSP and security headers, input validation, artifact checksums | template lint plus a header scan of the live site |
+| Testing | None | unit, contract, parity, fault-injection, and browser tests in CI | CI history |
+
+The look stays on the Focus Dashboard and Yellowstone tokens (the same palette and panels).
 
 ## Before and after
 

@@ -16,9 +16,13 @@ flowchart LR
   s1 --> s2[S2<br/>FastAPI service]:::done
   s2 --> s3[S3<br/>Next.js front end]:::done
   s3 --> s4[S4<br/>Model selection]:::done
-  s4 --> s5[S5<br/>AWS hosting]:::next
-  s5 --> s6[S6<br/>Gold controls]
-  s6 --> s7[S7<br/>Before and after page]
+  s4 --> s5a[S5a<br/>Serve the model]:::done
+  s5a --> s5b[S5b<br/>Ingestion pipeline]:::next
+  s5b --> s5c[S5c<br/>Connections layer]
+  s5c --> s5d[S5d<br/>Performance]
+  s5d --> s6[S6<br/>AWS and security]
+  s6 --> s7[S7<br/>Gold controls]
+  s7 --> s8[S8<br/>Before and after page]
 ```
 
 ## S0: Before preserved (2026-12-05)
@@ -82,3 +86,18 @@ flowchart LR
   proves no feature moves. Result: gradient boosting 3.43 °F MAE against 4.01 °F for the best
   baseline (bootstrap gain 0.56 to 0.60 °F), and 3.70 °F against 4.23 °F on unseen stations.
 - **Rollback.** `git revert` the S4 commit; `model/` is new and nothing serves it yet.
+
+## S5a: Serve the model (2026-12-08)
+
+- **Did.** The API fetches the station's last 8 days of observations in four parallel 48-hour
+  windows (weather.gov caps a response at 500), keeps the routine hourly report like the training
+  archive, fills hours weather.gov dropped from the nearest reading within 10 minutes, and runs the
+  S4 model through the same feature function training used. The response gains `model`; it is
+  fail-soft, so a history failure drops only the model. The chart shows our model as a dashed line
+  beside the NWS forecast, with a legend, tooltip row, and table column. The 2 MB model file is now
+  committed, pinned with the libraries that load it. All fixtures were re-recorded together, and
+  tests now read expected values from the recording instead of hard-coding them.
+- **Verified.** Parity test: on routine hours weather.gov and IEM agree within 0.2 °F, 0.6 mph, and
+  0.005 inHg, and the model inputs match. 30 API tests, 7 model tests, 12 Vitest tests, and the
+  browser gate in all 8 cases.
+- **Rollback.** `git revert` the S5a commit; `model` is an optional field, so older clients ignore it.

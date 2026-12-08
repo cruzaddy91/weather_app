@@ -1,4 +1,4 @@
-import type { Current, Hour, Unit } from './types'
+import type { Current, Hour, Unit, Weather } from './types'
 
 // Display helpers. Units are converted by the API; these only pick a field and format it.
 
@@ -51,6 +51,12 @@ export function startsDay(hours: Hour[], i: number, tz: string): boolean {
 
 export function placeName(l: { name: string; state: string | null }): string {
   return l.state ? `${l.name}, ${l.state}` : l.name
+}
+
+// Our model's temperature for each forecast hour, matched by instant (null where it has none).
+export function modelTemps(wx: Weather, unit: Unit): (number | null)[] {
+  const byTime = new Map((wx.model?.hours ?? []).map((m) => [Date.parse(m.start), unit === 'F' ? m.temp_f : m.temp_c]))
+  return wx.hourly.map((h) => byTime.get(Date.parse(h.start)) ?? null)
 }
 
 // High and low over the next 24 hours, skipping missing values.

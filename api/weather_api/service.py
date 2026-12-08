@@ -3,12 +3,13 @@ r"""Fetch, combine, and normalize weather for one location query.
 Call graph for a cold request (five upstream calls):
 
     geocode (Nominatim) -> points (weather.gov) -> stations
-                                               \-> hourly forecast   } in parallel
-                                                   latest observation } (needs stations)
+                                               \-> hourly forecast          } all in parallel
+                                                   latest observation        } (need stations)
+                                                   8 days of observations    } (4 windows, model input)
 
-A warm request skips geocode, points, and stations (30-day cache), and the hourly forecast and
-observation are fetched together with asyncio.gather, so wall time is one round trip, not two.
-The whole combined response is also cached for 15 minutes.
+A warm request skips geocode, points, and stations (30-day cache), and the rest is fetched together
+with asyncio.gather, so wall time is one round trip, not six. The whole combined response is also
+cached for 15 minutes. The model is fail-soft: if its history fetch fails, the forecast still serves.
 """
 
 import asyncio
@@ -18,6 +19,7 @@ import httpx
 
 from . import units as U
 from .cache import FORECAST_TTL, LOCATION_TTL, TTLCache
+from .forecast import Forecaster, history_windows, hourly_from_nws, now_utc
 from .models import Current, Hour, Location, Weather
 
 USER_AGENT = "weather-dashboard/1.0"  # generic client name; never personal contact details
@@ -40,9 +42,16 @@ def _norm(q: str) -> str:
 
 class WeatherService:
     def __init__(
-        self, client: httpx.AsyncClient, cache: TTLCache | None = None, nominatim_interval: float = 1.0
+        self,
+        client: httpx.AsyncClient,
+        cache: TTLCache | None = None,
+        nominatim_interval: float = 1.0,
+        forecaster: Forecaster | None = None,
+        now=now_utc,
     ):
         self.client = client
+        self.forecaster = forecaster
+        self.now = now
         # Not `cache or TTLCache()`: an empty cache has len 0, so `or` would silently replace it.
         self.cache = cache if cache is not None else TTLCache()
         # Nominatim's usage policy is at most one request per second per client.
@@ -62,6 +71,19 @@ class WeatherService:
         if r.status_code >= 400:
             raise UpstreamError(f"{url}: HTTP {r.status_code}")
         return r.json()
+
+    async def _get_soft(self, url: str, params: dict):
+        """Model inputs only: a failure here drops the model, never the whole response."""
+        try:
+            return await self._get(url, params)
+        except UpstreamError:
+            return None
+
+    def _model(self, hist: list, grid: dict):
+        if any(h is None for h in hist):
+            return None
+        frame = hourly_from_nws([h.get("features", []) for h in hist])
+        return self.forecaster.predict(frame, grid["time_zone"], grid["station"])
 
     async def geocode(self, q: str) -> dict:
         key = "geo:" + _norm(q)
@@ -128,9 +150,13 @@ class WeatherService:
             return hit.model_copy(update={"cached": True})
         geo = await self.geocode(q)
         grid = await self.grid(geo["lat"], geo["lon"])
-        hourly, obs = await asyncio.gather(
+        station_url = f"{NWS}/stations/{grid['station']}/observations"
+        want_model = self.forecaster is not None and self.forecaster.available
+        windows = history_windows(self.now()) if want_model else []
+        hourly, obs, *hist = await asyncio.gather(
             self._get(grid["hourly"]),
-            self._get(f"{NWS}/stations/{grid['station']}/observations/latest"),
+            self._get(f"{station_url}/latest"),
+            *[self._get_soft(station_url, {"start": a, "end": b, "limit": 500}) for a, b in windows],
         )
         if not hourly:
             raise UpstreamError("hourly forecast unavailable")
@@ -146,6 +172,7 @@ class WeatherService:
             ),
             current=current_from(obs, grid),
             hourly=hours_from(hourly)[:HOURS],
+            model=self._model(hist, grid) if want_model else None,
             cached=False,
         )
         self.cache.set(key, wx, FORECAST_TTL)

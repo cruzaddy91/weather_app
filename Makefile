@@ -50,7 +50,7 @@ legacy-check: $(VPY)
 	bad = len(at.error) + len(at.exception); print('legacy-check errors:', bad); raise SystemExit(1 if bad else 0)"
 
 api-dev: $(VPY)
-	cd api && ../$(VENV)/bin/uvicorn weather_api.main:app --reload --port 8000
+	cd api && PYTHONPATH=../model ../$(VENV)/bin/uvicorn weather_api.main:app --reload --port 8000
 
 test-py: $(VPY)
 	cd api && PYTHONDONTWRITEBYTECODE=1 ../$(VPY) -m pytest -q -W ignore::DeprecationWarning
@@ -89,7 +89,7 @@ dev: web/node_modules
 
 # Both servers in one terminal; Ctrl-C stops both.
 dev-live: $(VPY) web/node_modules
-	trap 'kill 0' EXIT; (cd api && ../$(VENV)/bin/uvicorn weather_api.main:app --port 8000) & (cd web && npm run dev:api)
+	trap 'kill 0' EXIT; (cd api && PYTHONPATH=../model ../$(VENV)/bin/uvicorn weather_api.main:app --port 8000) & (cd web && npm run dev:api)
 
 lint-web: web/node_modules
 	cd web && npm run lint

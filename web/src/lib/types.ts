@@ -40,10 +40,20 @@ export type Hour = {
   short: string
 }
 
+export type ModelHour = { start: string; temp_f: number | null; temp_c: number | null }
+
+export type ModelForecast = {
+  name: string
+  station: string
+  issued: string
+  hours: ModelHour[]
+}
+
 export type Weather = {
   location: Location
   current: Current
   hourly: Hour[]
+  model: ModelForecast | null
   cached: boolean
   source: string
 }

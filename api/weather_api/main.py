@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
 
+from .forecast import Forecaster
 from .models import Weather
 from .service import LocationNotFound, UpstreamError, WeatherService
 
@@ -19,7 +20,7 @@ from .service import LocationNotFound, UpstreamError, WeatherService
 async def lifespan(app: FastAPI):
     # One pooled client per process: connection reuse to weather.gov is a large share of latency.
     async with httpx.AsyncClient(timeout=httpx.Timeout(10.0), follow_redirects=True) as client:
-        app.state.service = WeatherService(client)
+        app.state.service = WeatherService(client, forecaster=Forecaster())
         yield
 
 

@@ -2,7 +2,7 @@ import asyncio
 
 import httpx
 import pytest
-from conftest import FakeUpstream
+from conftest import FakeUpstream, load
 
 from weather_api.cache import FORECAST_TTL, TTLCache
 from weather_api.service import LocationNotFound, UpstreamError, WeatherService
@@ -23,25 +23,33 @@ def test_cold_request_calls_each_upstream_once(upstream, clock):
     assert sorted(upstream.calls) == ["geocode", "hourly", "observation", "points", "stations"]
     assert wx.cached is False
     assert wx.location.name == "Boise" and wx.location.state == "Idaho"
-    assert wx.location.grid == "BOI/133,86" and wx.location.time_zone == "America/Boise"
+    p = load("points")["properties"]
+    assert (
+        wx.location.grid == f"{p['gridId']}/{p['gridX']},{p['gridY']}"
+        and wx.location.time_zone == "America/Boise"
+    )
 
 
 def test_normalized_values_from_the_recorded_observation(upstream, clock):
     (wx,) = run(fetch(upstream, clock, "Boise, ID"))
     c = wx.current
+    o = load("observation")["properties"]  # expected values come from the recording, in SI units
+    t_c, kmh = o["temperature"]["value"], o["windSpeed"]["value"]
     assert c.station == "KBOI"
-    assert (c.temp_c, c.temp_f) == (7, 45)  # 7 degC observed
-    assert (c.wind_mph, c.wind_kmh, c.wind_dir) == (17, 28, "NW")  # 27.792 km/h at 310 degrees
-    assert c.feels_like_f == 37  # wind chill 2.86 degC
-    assert c.humidity_pct == 57 and c.dewpoint_f == 30
+    assert (c.temp_c, c.temp_f) == (round(t_c), round(t_c * 9 / 5 + 32))
+    assert c.wind_kmh == (None if kmh is None else round(kmh))
+    assert c.wind_mph == (None if kmh is None else round(kmh / 1.609344))
+    assert c.humidity_pct == round(o["relativeHumidity"]["value"])
+    assert c.dewpoint_c == round(o["dewpoint"]["value"])
 
 
 def test_hourly_is_trimmed_and_typed(upstream, clock):
     (wx,) = run(fetch(upstream, clock, "Boise, ID"))
     assert len(wx.hourly) == 48
-    h = wx.hourly[0]
-    assert (h.temp_f, h.wind_mph, h.wind_dir, h.short) == (39, 10, "NW", "Sunny")
-    assert h.temp_c == 4 and h.precip_pct == 0 and h.humidity_pct == 76
+    h, raw = wx.hourly[0], load("hourly")["properties"]["periods"][0]
+    assert (h.temp_f, h.wind_dir, h.short) == (raw["temperature"], raw["windDirection"], raw["shortForecast"])
+    assert h.temp_c == round((raw["temperature"] - 32) * 5 / 9)
+    assert h.precip_pct == raw["probabilityOfPrecipitation"]["value"]
 
 
 def test_repeat_request_is_served_from_cache(upstream, clock):

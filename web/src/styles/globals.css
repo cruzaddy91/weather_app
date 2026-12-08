@@ -2,9 +2,9 @@
    from 900 px. Colors come from tokens.css; the two chart series colors are added here and were
    checked with the dataviz palette validator against both theme surfaces. */
 
-:root{--series-temp:#a97b1e;--series-rain:#2f6fd0}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--series-temp:#b48a32;--series-rain:#4a8ad8}}
-:root[data-theme=dark]{--series-temp:#b48a32;--series-rain:#4a8ad8}
+:root{--series-temp:#a97b1e;--series-rain:#2f6fd0;--series-model:#7b5cc4}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--series-temp:#b48a32;--series-rain:#4a8ad8;--series-model:#8a6fd4}}
+:root[data-theme=dark]{--series-temp:#b48a32;--series-rain:#4a8ad8;--series-model:#8a6fd4}
 
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -76,6 +76,12 @@ h1,h2,p{margin:0}
 .night-slot{fill:var(--surface-2);opacity:.55}
 .day-line{stroke:var(--gridline);stroke-width:1;stroke-dasharray:3 3}
 .temp-line{fill:none;stroke:var(--series-temp);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.model-line{fill:none;stroke:var(--series-model);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:6 3} /* dashed: a second cue besides color */
+.model-dot{fill:var(--series-model);stroke:var(--surface);stroke-width:2}
+.key-model{background:var(--series-model)}
+.chart-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
+.legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted)}
+.legend li{display:flex;align-items:center;gap:6px}
 .temp-dot{fill:var(--series-temp);stroke:var(--surface);stroke-width:2}
 .rain-bar{fill:var(--series-rain)}
 .rain-bar.on{fill:var(--text)}

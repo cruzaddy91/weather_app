@@ -39,6 +39,8 @@ class FakeUpstream:
             return "stations"
         if "/observations/latest" in url:
             return "observation"
+        if "/observations?" in url:
+            return "history"
         raise AssertionError(f"unexpected upstream call {url}")
 
     async def __call__(self, request: httpx.Request) -> httpx.Response:
