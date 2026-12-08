@@ -46,6 +46,7 @@ def main():
     save("stations", stations)
     sid = stations["features"][0]["properties"]["stationIdentifier"]
     save("observation", get(f"https://api.weather.gov/stations/{sid}/observations/latest"))
+    save("station", get(f"https://api.weather.gov/stations/{sid}"))  # pipeline: coordinates and time zone
 
     # Model input: 8 days in 48-hour windows (weather.gov caps a response at 500 observations).
     # Saved as one merged list; the fake upstream serves it for every window.

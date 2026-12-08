@@ -1,7 +1,7 @@
 # Weather Dashboard
 
 <p align="center">
-  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S5a-555555?style=flat-square" alt="Status" /></a>
+  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S5b-555555?style=flat-square" alt="Status" /></a>
   <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/target-gold-0369a1?style=flat-square" alt="Target tier" /></a>
 </p>
 
@@ -62,7 +62,7 @@
 - [x] S3. Next.js front end in the Focus Dashboard style
 - [x] S4. Forecast model selection and scoring ([ADR 0001](docs/decisions/0001-forecast-model.md))
 - [x] S5a. Serve the model beside the NWS forecast
-- [ ] S5b. Ingestion pipeline (ETL) with scheduling and NWS scoring
+- [x] S5b. Ingestion pipeline (ETL) with scheduling and NWS scoring
 - [ ] S5c. Connections layer: retries, circuit breaker, structured logs, deep health
 - [ ] S5d. Performance: vectorized features and bounded parallel fetch, benchmarked
 - [ ] S6. AWS hosting and transfer security, declared in CloudFormation

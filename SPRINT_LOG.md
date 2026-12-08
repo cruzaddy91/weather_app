@@ -101,3 +101,24 @@ flowchart LR
   0.005 inHg, and the model inputs match. 30 API tests, 7 model tests, 12 Vitest tests, and the
   browser gate in all 8 cases.
 - **Rollback.** `git revert` the S5a commit; `model` is an optional field, so older clients ignore it.
+
+## S5b: Ingestion pipeline (2026-12-08)
+
+- **Did.** `pipeline/`: one ETL run per hour for 12 stations. Scheduling borrows from operating
+  systems. A token bucket per upstream host paces requests (burst 10, then 5 per second). A
+  priority queue runs the stalest station first. A bounded async worker pool with a bounded queue
+  provides backpressure. One station's failure is isolated and keeps its old checkpoint. The load
+  side is a partitioned Parquet lake (`obs/station=/date=`, `forecasts/station=/issued=`). Every
+  write is a temp file plus an atomic rename. Observations upsert on the hour, so a rerun is
+  idempotent. `state.json` holds checkpoints and cached station metadata, and each run writes a
+  report to `runs/`. Extraction is incremental: a warm run reads only observations since the
+  checkpoint (with a 2-hour overlap for late reports), and the model's 8 days of input come from
+  the lake. A scoreboard compares the NWS forecast and our model on the same hours only, by lead
+  and station.
+- **Verified.** 9 offline tests cover token bucket timing, staleness order, the pool bound,
+  failure isolation, a cold backfill, a warm run with 2 calls per station, a byte-identical rerun,
+  checkpoint retention after a 503, and the paired scoreboard. Live run on 12 stations: cold took
+  84 calls in 15.4 s (12.5 s of it rate-limit wait), and the warm rerun took 24 calls in 3.3 s.
+  The lake is 872 KB. The scoreboard reads "collecting" until forecast hours come due.
+- **Rollback.** `git revert` the S5b commit; `pipeline/` is new, and the API does not read the lake
+  yet.

@@ -36,3 +36,4 @@ test-results/
 # --- Model data (reproducible: make model-data). The 2 MB model artifact IS committed: the API,
 # the mock data, and the deploy load it, and retraining takes about 3 minutes plus a download.
 model/data/
+pipeline/lake/
