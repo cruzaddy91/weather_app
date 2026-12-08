@@ -1,7 +1,7 @@
 # Portable Makefile. Bash (not zsh) so it runs on Linux CI and macOS alike.
 SHELL := /bin/bash
 
-.PHONY: help venv legacy legacy-check api-dev test-py lint-py fixtures mock web-install dev dev-live lint-web typecheck test-web build e2e verify clean
+.PHONY: help venv legacy legacy-check api-dev test-py lint-py fixtures model-install model-data model-select test-model lint-model mock web-install dev dev-live lint-web typecheck test-web build e2e verify clean
 
 # The repo's pinned Python (.python-version), never whichever virtual environment the shell has
 # active. Falls back to python3.12, then python3, on machines without pyenv, such as Linux CI.
@@ -17,6 +17,9 @@ help:
 	@echo "make test-py       -- API tests, offline against recorded upstream responses"
 	@echo "make lint-py       -- ruff lint and format check on the API"
 	@echo "make fixtures      -- re-record the upstream responses the tests replay (needs network)"
+	@echo "make model-data    -- download ten years of hourly observations for 12 stations (IEM, cached)"
+	@echo "make model-select  -- fit and score every baseline and candidate, write model/reports"
+	@echo "make test-model    -- model tests (no lookahead, time split, baselines), offline"
 	@echo "make mock          -- re-export web/src/lib/mock.json from the recorded API responses"
 	@echo "make web-install   -- install the front end's locked dependencies (npm ci)"
 	@echo "make dev           -- front end at http://localhost:3000 on mock data"
@@ -58,6 +61,21 @@ lint-py: $(VPY)
 fixtures:
 	$(PYTHON) tools/record_fixtures.py
 
+model-install: $(VPY)
+	$(VPY) -m pip install -q -r model/requirements.txt
+
+model-data: model-install
+	cd model && ../$(VPY) -m weather_model.data
+
+model-select: model-data
+	cd model && ../$(VPY) -m weather_model.select
+
+test-model: model-install
+	cd model && PYTHONDONTWRITEBYTECODE=1 ../$(VPY) -m pytest -q -p no:cacheprovider
+
+lint-model: $(VPY)
+	cd model && ../$(VENV)/bin/ruff check . && ../$(VENV)/bin/ruff format --check .
+
 mock: $(VPY)
 	$(VPY) tools/export_mock.py
 
@@ -88,7 +106,7 @@ build: web/node_modules
 e2e: web/node_modules
 	cd web && npm run build:mock && npm run e2e
 
-verify: $(VPY) lint-py test-py lint-web typecheck test-web e2e
+verify: $(VPY) lint-py test-py lint-model test-model lint-web typecheck test-web e2e
 	PYTHONDONTWRITEBYTECODE=1 $(VPY) -m py_compile legacy/weather_app.py legacy/weather_scraper.py
 	@echo "ok verify"
 

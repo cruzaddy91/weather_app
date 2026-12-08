@@ -1,7 +1,7 @@
 # Weather Dashboard
 
 <p align="center">
-  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S3-555555?style=flat-square" alt="Status" /></a>
+  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S4-555555?style=flat-square" alt="Status" /></a>
   <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/target-gold-0369a1?style=flat-square" alt="Target tier" /></a>
 </p>
 
@@ -47,6 +47,8 @@
 | `make test-py` | API tests, offline against recorded upstream responses |
 | `make lint-py` | Ruff lint and format check |
 | `make fixtures` | Re-record the upstream responses the tests replay (needs network) |
+| `make model-data` | Download ten years of hourly observations for 12 stations (cached) |
+| `make model-select` | Fit and score every baseline and candidate, write the selection report |
 | `make web-install` | Install the front end's locked dependencies |
 | `make dev` | Front end at <http://localhost:3000> on recorded mock data |
 | `make dev-live` | API on port 8000 plus the front end on port 3000, real weather |
@@ -58,7 +60,7 @@
 - [x] S1. Gold repo shell (this README, Makefile, version pins, logs)
 - [x] S2. FastAPI service on the weather.gov JSON API, with caching
 - [x] S3. Next.js front end in the Focus Dashboard style
-- [ ] S4. Forecast model selection and scoring
+- [x] S4. Forecast model selection and scoring ([ADR 0001](docs/decisions/0001-forecast-model.md))
 - [ ] S5. AWS hosting declared in CloudFormation
 - [ ] S6. Gold controls (CI, Dependabot, scanning, branch protection, release)
 - [ ] S7. Portfolio before and after page

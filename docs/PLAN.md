@@ -41,18 +41,14 @@ flowchart LR
 
 ## Model selection
 
-The NWS forecast is the reference. A small model of our own is fit and scored against it, and the
-page shows both with their error.
+Done in S4. Gradient boosting on the last 7 days of station observations won, at 3.43 °F mean
+absolute error (MAE) over 1 to 24 hours against 4.01 °F for the best baseline, and 3.70 °F on four
+stations it never trained on. The decision, the options, and the consequences are in
+[ADR 0001](decisions/0001-forecast-model.md); the full scoring is in
+[model/reports/SELECTION.md](../model/reports/SELECTION.md).
 
-| Candidate | Role |
-| :-- | :-- |
-| Persistence (the next hour equals now) | floor every model must beat |
-| Climatology from recent observations | second baseline |
-| Gradient-boosted regressor on recent observations | candidate, kept only if it beats both baselines |
-| NWS hourly forecast | reference |
-
-Scoring is mean absolute error on a time-split holdout (train on earlier hours, test on later ones,
-never shuffled). The chosen model and its score are recorded in `docs/decisions/`.
+The NWS forecast is the reference on the page. weather.gov keeps no archive of past forecasts, so
+its error is collected from S5 onward rather than scored historically.
 
 ## Sprints
 

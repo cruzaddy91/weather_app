@@ -15,8 +15,8 @@ flowchart LR
   s0[S0<br/>Before preserved]:::done --> s1[S1<br/>Gold repo shell]:::done
   s1 --> s2[S2<br/>FastAPI service]:::done
   s2 --> s3[S3<br/>Next.js front end]:::done
-  s3 --> s4[S4<br/>Model selection]:::next
-  s4 --> s5[S5<br/>AWS hosting]
+  s3 --> s4[S4<br/>Model selection]:::done
+  s4 --> s5[S5<br/>AWS hosting]:::next
   s5 --> s6[S6<br/>Gold controls]
   s6 --> s7[S7<br/>Before and after page]
 ```
@@ -70,3 +70,15 @@ flowchart LR
   loaded Boise, Seattle, and ZIP 83702 with real data in both engines.
 - **Rollback.** `git revert` the S3 commit; `web/` is new, and the two added API fields are
   additive.
+
+## S4: Model selection (2026-12-08)
+
+- **Did.** `model/`: IEM archive loader for 12 airports (2016 to 2026), lookahead-free features
+  limited to what weather.gov serves for any station, four baselines, ridge and gradient-boosting
+  candidates, a time split with a 24-hour embargo (train before 2023, choose on 2023, test 2024
+  onward once), four stations held out entirely, and a paired bootstrap over station-days. Wrote
+  the generated report and [ADR 0001](docs/decisions/0001-forecast-model.md).
+- **Verified.** 7 offline tests, including one that rewrites every observation after the origin and
+  proves no feature moves. Result: gradient boosting 3.43 °F MAE against 4.01 °F for the best
+  baseline (bootstrap gain 0.56 to 0.60 °F), and 3.70 °F against 4.23 °F on unseen stations.
+- **Rollback.** `git revert` the S4 commit; `model/` is new and nothing serves it yet.
