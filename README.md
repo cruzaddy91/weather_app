@@ -1,7 +1,7 @@
 # Weather Dashboard
 
 <p align="center">
-  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S5b-555555?style=flat-square" alt="Status" /></a>
+  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S5c-555555?style=flat-square" alt="Status" /></a>
   <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/target-gold-0369a1?style=flat-square" alt="Target tier" /></a>
 </p>
 
@@ -63,7 +63,7 @@
 - [x] S4. Forecast model selection and scoring ([ADR 0001](docs/decisions/0001-forecast-model.md))
 - [x] S5a. Serve the model beside the NWS forecast
 - [x] S5b. Ingestion pipeline (ETL) with scheduling and NWS scoring
-- [ ] S5c. Connections layer: retries, circuit breaker, structured logs, deep health
+- [x] S5c. Connections layer: retries, circuit breaker, structured logs, deep health ([ADR 0002](docs/decisions/0002-connections-layer.md))
 - [ ] S5d. Performance: vectorized features and bounded parallel fetch, benchmarked
 - [ ] S6. AWS hosting and transfer security, declared in CloudFormation
 - [ ] S7. Gold controls (CI, Dependabot, scanning, branch protection, release)
@@ -112,6 +112,7 @@ flowchart LR
 ## References
 
 - [Rebuild plan](docs/PLAN.md)
+- [Debugging runbook](docs/DEBUGGING.md)
 - [weather.gov API](https://www.weather.gov/documentation/services-web-api)
 - [OpenStreetMap Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/)
 - [FastAPI](https://fastapi.tiangolo.com/)

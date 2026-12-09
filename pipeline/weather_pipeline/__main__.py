@@ -13,6 +13,7 @@ import pathlib
 
 import httpx
 import pandas as pd
+from weather_api import log as applog
 
 from . import etl, score
 from .lake import Lake
@@ -26,12 +27,14 @@ def main() -> None:
     ap.add_argument("--lake", default=str(DEFAULT_LAKE))
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--stations", default=",".join(etl.STATIONS))
+    ap.add_argument("--log-level", default="WARNING", help="JSON logs on stderr; INFO shows every upstream call")
     a = ap.parse_args()
+    applog.setup(a.log_level)
     lake = Lake(a.lake)
     if a.command == "run":
 
         async def go():
-            async with httpx.AsyncClient(timeout=httpx.Timeout(20.0), follow_redirects=True) as client:
+            async with httpx.AsyncClient(follow_redirects=True) as client:  # timeouts are set per call
                 return await etl.run(lake, client, pd.Timestamp.now(tz="UTC"), a.stations.split(","), a.workers)
 
         report = asyncio.run(go())
@@ -39,6 +42,7 @@ def main() -> None:
         print(
             json.dumps(
                 {k: report[k] for k in ("run_hour", "ok", "upstream_calls", "rate_limit_wait_s", "wall_s")}
+                | {"retries": sum(h["retries"] for h in report["upstream"].values())}
                 | {"failed": bad},
                 indent=2,
             )

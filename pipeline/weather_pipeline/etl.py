@@ -11,21 +11,24 @@ Per station, per run:
 
 The model's 8 days of input come from the lake, not from weather.gov, so a warm run makes 2
 upstream calls per station instead of 6. A station that fails keeps its old checkpoint and is
-first in line next run (the queue is ordered by staleness); the others are unaffected.
+first in line next run (the queue is ordered by staleness); the others are unaffected. Upstream
+calls go through the API's shared client: the same rate limits, retries, breaker, and JSON logs,
+with each station's lines tagged `run-<hour>-<station>`.
 """
 
 import asyncio
 import time
 from datetime import timedelta
-from urllib.parse import urlparse
 
 import httpx
 import pandas as pd
 from weather_api.forecast import Forecaster, hourly_from_nws
-from weather_api.service import NWS, USER_AGENT, hours_from
+from weather_api.log import request_id
+from weather_api.service import NWS, hours_from
+from weather_api.upstream import Policy, Upstream
 
 from .lake import Lake
-from .sched import TokenBucket, jobs_by_staleness, run_jobs
+from .sched import jobs_by_staleness, run_jobs
 
 STATIONS = ["BOI", "SEA", "PHX", "DEN", "MSP", "MIA", "ORD", "BOS", "SLC", "ATL", "DFW", "MSO"]
 META_TTL = timedelta(days=30)
@@ -33,29 +36,6 @@ HISTORY = timedelta(days=8)
 WINDOW = timedelta(hours=48)  # weather.gov caps a response at 500 observations
 OVERLAP = timedelta(hours=2)  # re-read the last two hours: late or corrected reports replace earlier ones
 LEADS = range(1, 25)
-
-
-class Upstream:
-    """Rate-limited GET with call counting per host. Retries and circuit breaking arrive in S5c."""
-
-    def __init__(
-        self, client: httpx.AsyncClient, rate: float = 5.0, burst: int = 10, clock=time.monotonic, sleep=asyncio.sleep
-    ):
-        self.client = client
-        self.buckets: dict[str, TokenBucket] = {}
-        self.rate, self.burst, self.clock, self.sleep = rate, burst, clock, sleep
-        self.calls: dict[str, int] = {}
-
-    async def get(self, url: str, params: dict | None = None) -> dict:
-        host = urlparse(url).netloc
-        bucket = self.buckets.setdefault(host, TokenBucket(self.rate, self.burst, self.clock, self.sleep))
-        await bucket.acquire()
-        self.calls[host] = self.calls.get(host, 0) + 1
-        r = await self.client.get(
-            url, params=params, headers={"User-Agent": USER_AGENT, "Accept": "application/geo+json"}
-        )
-        r.raise_for_status()
-        return r.json()
 
 
 def windows(start: pd.Timestamp, end: pd.Timestamp) -> list[tuple[str, str]]:
@@ -69,9 +49,9 @@ def windows(start: pd.Timestamp, end: pd.Timestamp) -> list[tuple[str, str]]:
 async def station_meta(up: Upstream, station: str, cached: dict | None, now: pd.Timestamp) -> dict:
     if cached and now - pd.Timestamp(cached["fetched"]) < META_TTL:
         return cached
-    st = await up.get(f"{NWS}/stations/K{station}")
+    st = await up.get_json(f"{NWS}/stations/K{station}")
     lon, lat = st["geometry"]["coordinates"]
-    pts = await up.get(f"{NWS}/points/{round(lat, 4)},{round(lon, 4)}")
+    pts = await up.get_json(f"{NWS}/points/{round(lat, 4)},{round(lon, 4)}")
     return {
         "lat": lat,
         "lon": lon,
@@ -95,6 +75,7 @@ def forecast_rows(source: str, run_hour: pd.Timestamp, times, temps) -> pd.DataF
 async def process_station(
     station: str, run_hour: pd.Timestamp, lake: Lake, state: dict, up: Upstream, forecaster: Forecaster
 ) -> dict:
+    request_id.set(f"run-{run_hour:%Y%m%dT%H}-{station}")
     s = state.get(station, {})
     meta = await station_meta(up, station, s.get("meta"), run_hour)
     station_url = f"{NWS}/stations/K{station}/observations"
@@ -105,7 +86,8 @@ async def process_station(
     start = max(last_obs - OVERLAP, end - HISTORY) if last_obs is not None else end - HISTORY  # same span as the API
     win = windows(start, end)
     pages = await asyncio.gather(
-        up.get(meta["hourly_url"]), *[up.get(station_url, {"start": a, "end": b, "limit": 500}) for a, b in win]
+        up.get_json(meta["hourly_url"]),
+        *[up.get_json(station_url, {"start": a, "end": b, "limit": 500}) for a, b in win],
     )
     hourly_json, obs_pages = pages[0], pages[1:]
 
@@ -150,13 +132,13 @@ async def run(
     stations=STATIONS,
     workers: int = 4,
     forecaster: Forecaster | None = None,
-    rate: float = 5.0,
+    policy: Policy | None = None,
     clock=time.monotonic,
     sleep=asyncio.sleep,
 ) -> dict:
     run_hour = now.floor("h")
     state = lake.read_json("state.json", {})
-    up = Upstream(client, rate=rate, clock=clock, sleep=sleep)
+    up = Upstream(client, default=policy, clock=clock, sleep=sleep)
     forecaster = forecaster or Forecaster()
     last = {st: pd.Timestamp(v["last_success"]).timestamp() for st, v in state.items() if v.get("last_success")}
     t0 = time.perf_counter()
@@ -174,8 +156,9 @@ async def run(
         state[st] = {"meta": res.pop("meta"), "last_obs": res["last_obs"], "last_success": run_hour.isoformat()}
         report["stations"][st] = {"ok": True, **res}
     lake.write_json("state.json", state)
-    report["upstream_calls"] = up.calls
-    report["rate_limit_wait_s"] = round(sum(b.waited for b in up.buckets.values()), 3)
+    report["upstream"] = up.snapshot()
+    report["upstream_calls"] = {host: h["attempts"] for host, h in report["upstream"].items()}
+    report["rate_limit_wait_s"] = round(sum(h["rate_limit_wait_s"] for h in report["upstream"].values()), 3)
     report["wall_s"] = round(time.perf_counter() - t0, 3)
     report["ok"] = sum(v["ok"] for v in report["stations"].values())
     lake.write_json(f"runs/{run_hour:%Y-%m-%dT%H}.json", report)

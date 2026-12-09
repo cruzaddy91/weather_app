@@ -2,7 +2,8 @@
 
 TokenBucket       rate limiting per upstream host: tokens refill at `rate` per second up to `burst`;
                   each request takes one or waits. Keeps us inside weather.gov's and Nominatim's
-                  usage policies no matter how many workers run.
+                  usage policies no matter how many workers run. It lives in weather_api.upstream,
+                  shared with the API.
 run_jobs          a priority queue (min-heap on priority, here staleness: the station whose data is
                   oldest goes first) drained by a fixed pool of async workers. The pool size bounds
                   concurrency; the bounded queue applies backpressure (the producer waits when the
@@ -13,35 +14,13 @@ Both take an injectable clock and sleep, so tests run instantly and deterministi
 
 import asyncio
 import itertools
-import time
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
+from weather_api.upstream import TokenBucket
 
-class TokenBucket:
-    def __init__(self, rate: float, burst: int, clock=time.monotonic, sleep=asyncio.sleep):
-        self.rate, self.burst = rate, burst
-        self.tokens = float(burst)
-        self.clock, self.sleep = clock, sleep
-        self.last = clock()
-        self.lock = asyncio.Lock()  # FIFO: waiters are served in arrival order, so none starves
-        self.waited = 0.0  # total seconds spent waiting, reported per run
-
-    def _refill(self) -> None:
-        now = self.clock()
-        self.tokens = min(self.burst, self.tokens + (now - self.last) * self.rate)
-        self.last = now
-
-    async def acquire(self) -> None:
-        async with self.lock:
-            self._refill()
-            if self.tokens < 1:
-                wait = (1 - self.tokens) / self.rate
-                self.waited += wait
-                await self.sleep(wait)
-                self._refill()
-            self.tokens -= 1
+__all__ = ["Job", "TokenBucket", "jobs_by_staleness", "run_jobs"]
 
 
 @dataclass(order=True)

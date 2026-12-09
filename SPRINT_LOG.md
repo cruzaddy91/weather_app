@@ -122,3 +122,25 @@ flowchart LR
   The lake is 872 KB. The scoreboard reads "collecting" until forecast hours come due.
 - **Rollback.** `git revert` the S5b commit; `pipeline/` is new, and the API does not read the lake
   yet.
+
+## S5c: Connections layer (2026-12-08)
+
+- **Did.** One upstream client (`api/weather_api/upstream.py`) now serves the API and the pipeline,
+  replacing the API's Nominatim lock and the pipeline's own client. Per host it has a token bucket,
+  three attempts with full-jitter exponential backoff on timeouts, 429, and 5xx (`Retry-After`
+  honored), and a circuit breaker on the failure share of the last 20 calls. Every attempt writes
+  one JSON log line with the request ID. The ID comes from `X-Request-ID` or is created, is returned
+  on every response, and follows parallel calls through a context variable. Query strings are
+  never logged. `GET /v1/health/deep` reports breakers, retries, latency percentiles, the model, and
+  a cached live probe. An open breaker answers 503 with `Retry-After`. Wrote
+  [ADR 0002](docs/decisions/0002-connections-layer.md) and the
+  [debugging runbook](docs/DEBUGGING.md).
+- **Verified.** 21 fault-injection tests (backoff values, jitter bounds, connection errors,
+  Retry-After, no retry on 4xx, breaker opening, fail-fast, half-open probe, per-host isolation,
+  the log fields, request ID echo, 503 mapping, deep health) and 1 pipeline test for a retried
+  failure. 51 API tests and 10 pipeline tests in all. Live: one request ID traced all 10 log lines
+  of a Boise search, the search text appeared in no log line, deep health reported p50 395 ms, and
+  a warm pipeline run made 24 calls with no retries. First scoreboard, 94 pairs over 7 hours: NWS
+  1.94 °F MAE, our model 2.91 °F (still collecting).
+- **Rollback.** `git revert` the S5c commit; the API contract is unchanged except the new endpoint
+  and header.

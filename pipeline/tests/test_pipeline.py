@@ -4,10 +4,13 @@ import httpx
 import pandas as pd
 import pytest
 from conftest import FakeNWS
+from weather_api.upstream import Policy
 
 from weather_pipeline import etl, score
 from weather_pipeline.lake import Lake
 from weather_pipeline.sched import Job, TokenBucket, jobs_by_staleness, run_jobs
+
+FAST = Policy(rate=1000, burst=100, backoff_base=0)  # no rate wait and no backoff in tests
 
 NOW = pd.Timestamp("2026-12-08T17:20:00Z")  # just after the recording's last observation
 ST = ["BOI", "SEA", "PHX"]
@@ -27,7 +30,7 @@ class FakeClock:
 def go(lake, nws, now=NOW, stations=ST, workers=4):
     async def inner():
         async with httpx.AsyncClient(transport=httpx.MockTransport(nws)) as client:
-            return await etl.run(lake, client, now, stations, workers, rate=1000)
+            return await etl.run(lake, client, now, stations, workers, policy=FAST)
 
     return asyncio.run(inner())
 
@@ -160,3 +163,23 @@ def test_scoreboard_compares_only_hours_both_sources_forecast(tmp_path):
     assert b["pairs"] == 2 and b["status"] == "collecting"
     assert b["by_source"]["nws"]["mae_f"] == pytest.approx(1.5)  # |31-30|, |33-31|; hour 3 excluded
     assert b["by_source"]["model"]["mae_f"] == pytest.approx(0.5)
+
+
+def test_a_transient_failure_is_retried_inside_the_run(tmp_path):
+    nws = FakeNWS()
+    nws.fail[("hourly", "")] = 503
+    original = nws.__call__
+
+    async def flaky_once(request):  # fail the first hourly call only, then recover
+        resp = await original(request)
+        if resp.status_code == 503:
+            nws.fail.clear()
+        return resp
+
+    async def inner():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(flaky_once)) as client:
+            return await etl.run(Lake(tmp_path), client, NOW, ["BOI"], 1, policy=FAST)
+
+    rep = asyncio.run(inner())
+    assert rep["ok"] == 1 and rep["upstream"]["api.weather.gov"]["retries"] == 1
+    assert rep["upstream"]["api.weather.gov"]["breaker"] == "closed"

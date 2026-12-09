@@ -10,29 +10,32 @@ Call graph for a cold request (five upstream calls):
 A warm request skips geocode, points, and stations (30-day cache), and the rest is fetched together
 with asyncio.gather, so wall time is one round trip, not six. The whole combined response is also
 cached for 15 minutes. The model is fail-soft: if its history fetch fails, the forecast still serves.
+Every call goes through the shared Upstream client (upstream.py): rate limits, retries, breaker, logs.
 """
 
 import asyncio
 import time
+from dataclasses import replace
 
 import httpx
 
 from . import units as U
+from . import upstream as _up
 from .cache import FORECAST_TTL, LOCATION_TTL, TTLCache
 from .forecast import Forecaster, history_windows, hourly_from_nws, now_utc
 from .models import Current, Hour, Location, Weather
+from .upstream import USER_AGENT, CircuitOpen, Upstream, UpstreamError
 
-USER_AGENT = "weather-dashboard/1.0"  # generic client name; never personal contact details
+__all__ = ["USER_AGENT", "CircuitOpen", "LocationNotFound", "UpstreamError", "WeatherService", "NWS"]
+
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
 NWS = "https://api.weather.gov"
+PROBE = f"{NWS}/stations/KBOI"  # small, CDN-cached JSON; proves DNS, TLS, and weather.gov are up
+PROBE_TTL = 30.0
 HOURS = 48
 
 
 class LocationNotFound(Exception):
-    pass
-
-
-class UpstreamError(Exception):
     pass
 
 
@@ -48,29 +51,19 @@ class WeatherService:
         nominatim_interval: float = 1.0,
         forecaster: Forecaster | None = None,
         now=now_utc,
+        upstream: Upstream | None = None,
     ):
-        self.client = client
         self.forecaster = forecaster
         self.now = now
         # Not `cache or TTLCache()`: an empty cache has len 0, so `or` would silently replace it.
         self.cache = cache if cache is not None else TTLCache()
-        # Nominatim's usage policy is at most one request per second per client.
-        self._geo_lock = asyncio.Lock()
-        self._geo_last = 0.0
-        self._geo_interval = nominatim_interval
+        # Nominatim's usage policy is at most one request per second per client: a bucket of one.
+        rate = 1.0 / nominatim_interval if nominatim_interval > 0 else 1e9
+        nominatim = replace(_up.DEFAULT, rate=rate, burst=1)
+        self.up = upstream or Upstream(client, policies={"nominatim.openstreetmap.org": nominatim})
 
     async def _get(self, url: str, params: dict | None = None, accept: str = "application/geo+json"):
-        try:
-            r = await self.client.get(
-                url, params=params, headers={"User-Agent": USER_AGENT, "Accept": accept}
-            )
-        except httpx.HTTPError as e:
-            raise UpstreamError(f"{url}: {e.__class__.__name__}") from e
-        if r.status_code == 404:
-            return None
-        if r.status_code >= 400:
-            raise UpstreamError(f"{url}: HTTP {r.status_code}")
-        return r.json()
+        return await self.up.get_json(url, params, accept=accept, missing_ok=True)
 
     async def _get_soft(self, url: str, params: dict):
         """Model inputs only: a failure here drops the model, never the whole response."""
@@ -78,6 +71,20 @@ class WeatherService:
             return await self._get(url, params)
         except UpstreamError:
             return None
+
+    async def probe(self) -> dict:
+        """Deep health: one cheap weather.gov call, cached so the endpoint cannot be used to flood it."""
+        if (hit := self.cache.get("probe")) is not None:
+            return hit | {"cached": True}
+        t0 = time.perf_counter()
+        try:
+            await self.up.get_json(PROBE)
+            out = {"ok": True}
+        except UpstreamError as e:
+            out = {"ok": False, "error": str(e)}
+        out |= {"target": PROBE, "ms": round((time.perf_counter() - t0) * 1000, 1), "cached": False}
+        self.cache.set("probe", out, PROBE_TTL)
+        return out
 
     def _model(self, hist: list, grid: dict):
         if any(h is None for h in hist):
@@ -89,16 +96,11 @@ class WeatherService:
         key = "geo:" + _norm(q)
         if (hit := self.cache.get(key)) is not None:
             return hit
-        async with self._geo_lock:
-            wait = self._geo_interval - (time.monotonic() - self._geo_last)
-            if wait > 0:
-                await asyncio.sleep(wait)
-            data = await self._get(
-                NOMINATIM,
-                {"q": q, "format": "jsonv2", "countrycodes": "us", "limit": 1, "addressdetails": 1},
-                accept="application/json",
-            )
-            self._geo_last = time.monotonic()
+        data = await self._get(
+            NOMINATIM,
+            {"q": q, "format": "jsonv2", "countrycodes": "us", "limit": 1, "addressdetails": 1},
+            accept="application/json",
+        )
         if not data:
             raise LocationNotFound(q)
         top = data[0]

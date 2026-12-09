@@ -11,6 +11,8 @@ import pathlib
 import httpx
 import pytest
 
+from weather_api import upstream as upstream_mod
+
 FIX = pathlib.Path(__file__).parent / "fixtures"
 
 
@@ -25,10 +27,13 @@ class FakeUpstream:
         self.max_in_flight = 0
         self.delay = delay
         self.overrides: dict[str, tuple[int, object]] = {}  # route -> (status, body)
+        self.flaky: dict[str, list[int]] = {}  # route -> statuses to return first, one per call, then normal
         self.points = load("points")["properties"]
 
     def route(self, request: httpx.Request) -> str:
         url = str(request.url)
+        if url.endswith("/stations/KBOI"):
+            return "probe"
         if "nominatim" in url:
             return "geocode"
         if "/points/" in url:
@@ -52,8 +57,11 @@ class FakeUpstream:
         try:
             if self.delay:
                 await asyncio.sleep(self.delay)
+            if self.flaky.get(name):
+                return httpx.Response(self.flaky[name].pop(0), json={"title": "fault injected by test"})
             status, body = self.overrides.get(name, (200, None))
-            return httpx.Response(status, json=load(name) if body is None else body)
+            fixture = "station" if name == "probe" else name
+            return httpx.Response(status, json=load(fixture) if body is None else body)
         finally:
             self.in_flight -= 1
 
@@ -74,3 +82,9 @@ def upstream():
 @pytest.fixture
 def clock():
     return Clock()
+
+
+@pytest.fixture(autouse=True)
+def no_backoff(monkeypatch):
+    """Retries still happen in tests, but without the real waits between them."""
+    monkeypatch.setattr(upstream_mod, "DEFAULT", upstream_mod.Policy(backoff_base=0))
