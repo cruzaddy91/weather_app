@@ -38,3 +38,7 @@ test-results/
 model/data/
 pipeline/lake/
 deploy/aws/.image-uri
+
+# --- Course material -----------------------------------------------------------
+# The assignment notebook carries the instructor's prompt; it stays local, never published.
+legacy/Project.ipynb
