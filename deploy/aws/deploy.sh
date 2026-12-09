@@ -6,7 +6,7 @@
 #   deploy/aws/deploy.sh app        the app stack (app.yaml) pinned to that digest
 #   deploy/aws/deploy.sh site       build the web export and publish it behind CloudFront
 #   deploy/aws/deploy.sh pipeline   run the pipeline once now instead of waiting for :10
-#   deploy/aws/deploy.sh smoke      check the live site and API
+#   deploy/aws/deploy.sh smoke      check the live API, then the page in Chromium and WebKit
 #
 # Every step reads what it needs from the stacks' outputs; nothing is copied by hand.
 # Full walkthrough with the why of each command: docs/DEPLOY.md
@@ -80,6 +80,9 @@ smoke)
   curl -sS -o /dev/null -w '%{http_code} weather\n' -H 'X-Request-ID: deploy-smoke' "$URL/v1/weather?q=Boise%2C%20ID"
   curl -sS "$URL/v1/health/deep" | python3 -m json.tool | head -20
   curl -sS -o /dev/null -w '%{http_code} scores\n' "$URL/v1/scores"
+  set +x
+  # curl proves the endpoints answer; only a browser proves the page uses them (E23).
+  (cd web && node e2e/live.mjs "$URL")
   ;;
 
 *)

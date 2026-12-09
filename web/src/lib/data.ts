@@ -1,14 +1,18 @@
 import mock from './mock.json'
-import type { Weather } from './types'
+import mockScores from './mock-scores.json'
+import type { Scoreboard, Weather } from './types'
 
 // One switch decides where data comes from. "mock" is local dev and the browser tests (the recorded
 // Boise response, any query); "api" is the deployed build, which calls the FastAPI service.
 export const DATA_MODE = process.env.NEXT_PUBLIC_DATA_MODE === 'mock' ? 'mock' : 'api'
+// Empty means same origin: on AWS, CloudFront sends /v1/* to the API, so the deployed build sets
+// nothing. Local dev:api points it at uvicorn instead.
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? ''
 
 // Compile-time contract: if the API shape changes and mock.json is re-exported, this line fails
 // typecheck until types.ts matches.
 const MOCK: Weather = mock satisfies Weather
+const MOCK_SCORES = mockScores as Scoreboard
 
 // The message a person sees. Never the raw status code alone.
 export class WeatherError extends Error {}
@@ -30,7 +34,6 @@ export async function fetchWeather(q: string, signal?: AbortSignal): Promise<Wea
     }
     return { ...MOCK, location: { ...MOCK.location, query } }
   }
-  if (!API_URL) throw new WeatherError('API URL missing from this build')
   let res: Response
   try {
     res = await fetch(`${API_URL}/v1/weather?q=${encodeURIComponent(query)}`, { signal })
@@ -44,3 +47,13 @@ export async function fetchWeather(q: string, signal?: AbortSignal): Promise<Wea
 }
 
 const notFound = (q: string) => `No US forecast found for "${q}"`
+
+// The scoreboard is secondary to the forecast: null means nothing is published here (404), and any
+// other failure throws so the panel can say so without touching the forecast above it.
+export async function fetchScores(signal?: AbortSignal): Promise<Scoreboard | null> {
+  if (DATA_MODE === 'mock') return MOCK_SCORES
+  const res = await fetch(`${API_URL}/v1/scores`, { signal })
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`scores ${res.status}`)
+  return (await res.json()) as Scoreboard
+}

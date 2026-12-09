@@ -15,6 +15,8 @@ const MOCK = JSON.parse(await readFile(fileURLToPath(new URL('../src/lib/mock.js
 const NOW_F = `${MOCK.current.temp_f}°`
 const NOW_C = `${MOCK.current.temp_c}°`
 const HOUR0_F = `${MOCK.hourly[0].temp_f}°`
+const SCORES = JSON.parse(await readFile(fileURLToPath(new URL('../src/lib/mock-scores.json', import.meta.url)), 'utf8'))
+const NWS_ALL_F = `${SCORES.by_source.nws.mae_f.toFixed(1)}°`
 
 const root = fileURLToPath(new URL('../out/', import.meta.url))
 const shots = fileURLToPath(new URL('./shots/', import.meta.url))
@@ -86,6 +88,14 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
           return de.scrollWidth <= vw && wide.length === 0
         }),
       )
+      await step('scores', async () => {
+        const panel = page.getByTestId('scores')
+        await panel.waitFor({ timeout: 5000 })
+        const status = await page.getByTestId('scores-status').textContent()
+        const total = await page.getByTestId('scores-total').textContent()
+        const rows = await panel.locator('tbody tr').count()
+        return /Collecting: \d+ paired hours/.test(status) && total.includes(NWS_ALL_F) && rows === Object.keys(SCORES.by_source.nws.by_lead).length + 1
+      })
       await page.screenshot({ path: join(shots, `${engineName}-${device}-${scheme}.png`), fullPage: true })
 
       await step('hover', async () => {

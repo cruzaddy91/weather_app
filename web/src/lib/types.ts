@@ -58,4 +58,21 @@ export type Weather = {
   source: string
 }
 
+// Mirror of the pipeline's scoreboard.json (pipeline/weather_pipeline/score.py board()).
+// Errors are mean absolute error in degrees F over paired hours: both sources forecast the same
+// hour at the same lead, so neither is scored on hours the other skipped.
+export type SourceScore = {
+  mae_f: number | null
+  by_lead: Record<string, number | null>
+  by_station: Record<string, number | null>
+}
+
+export type Scoreboard = {
+  pairs: number
+  days: number
+  by_source: Partial<Record<'nws' | 'model', SourceScore>>
+  status: 'collecting' | 'scored'
+  through?: string
+}
+
 export type Unit = 'F' | 'C'

@@ -5,10 +5,11 @@ import { CurrentPanel } from '@/components/current'
 import { HourlyChart } from '@/components/hourly-chart'
 import { HourlyTable } from '@/components/hourly-table'
 import { NextHours } from '@/components/next-hours'
+import { ScoresPanel } from '@/components/scores'
 import { SearchBar } from '@/components/search-bar'
-import { WeatherError, fetchWeather } from '@/lib/data'
+import { WeatherError, fetchScores, fetchWeather } from '@/lib/data'
 import { DEFAULT_QUERY } from '@/lib/format'
-import type { Unit, Weather } from '@/lib/types'
+import type { Scoreboard, Unit, Weather } from '@/lib/types'
 
 const UNIT_KEY = 'weather.unit'
 
@@ -28,6 +29,9 @@ export default function Page() {
   const [wx, setWx] = useState<Weather | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // undefined while loading; the board is the same for every search, so it loads once.
+  const [board, setBoard] = useState<Scoreboard | null | undefined>(undefined)
+  const [boardFailed, setBoardFailed] = useState(false)
   const inflight = useRef<AbortController | null>(null)
 
   const load = useCallback((q: string) => {
@@ -59,7 +63,16 @@ export default function Page() {
     setQuery(q)
     setUnit(readUnit())
     load(q)
-    return () => inflight.current?.abort()
+    const sc = new AbortController()
+    fetchScores(sc.signal)
+      .then(setBoard)
+      .catch(() => {
+        if (!sc.signal.aborted) setBoardFailed(true)
+      })
+    return () => {
+      inflight.current?.abort()
+      sc.abort()
+    }
   }, [load])
 
   const chooseUnit = (u: Unit) => {
@@ -81,6 +94,7 @@ export default function Page() {
           <CurrentPanel wx={wx} unit={unit} />
           <NextHours wx={wx} unit={unit} />
           <HourlyChart wx={wx} unit={unit} />
+          {(board !== undefined || boardFailed) && <ScoresPanel board={board ?? null} failed={boardFailed} unit={unit} />}
           <HourlyTable wx={wx} unit={unit} />
         </div>
       ) : (

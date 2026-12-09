@@ -39,7 +39,7 @@ h1,h2,p{margin:0}
 
 /* Panels */
 .grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
-@media (min-width:900px){.grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}.chart-panel,.table-panel{grid-column:1/-1}}
+@media (min-width:900px){.grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}.chart-panel,.table-panel,.scores-panel{grid-column:1/-1}}
 .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 18px 20px;min-width:0}
 @media (min-width:700px){.panel{padding:22px 26px 24px}}
 .panel-kicker{margin:0 0 12px;font-size:14px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
@@ -107,5 +107,11 @@ table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:ta
 th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--hair);white-space:nowrap}
 thead th{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 tbody th{font-weight:600}
+
+/* Accuracy */
+.scores-status{margin:0 0 12px}
+.scores-panel table{max-width:560px}
+.scores-panel caption{caption-side:bottom;text-align:left;font-size:13px;padding-top:8px}
+.scores-panel tr.total th,.scores-panel tr.total td{font-weight:700;border-bottom:0}
 
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:13px;padding:0 4px}

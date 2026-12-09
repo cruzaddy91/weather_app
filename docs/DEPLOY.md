@@ -111,8 +111,9 @@ deploy/aws/deploy.sh smoke
 ```
 
 Expects 200 from the site and `/v1/weather`, a green deep health check, and 200 from `/v1/scores`.
-Until the first forecast hours pass, the scoreboard reads "collecting". Then open the URL in Chrome
-and Safari, on a phone and on a desktop.
+Then it loads the page in Chromium and WebKit, on a phone and a desktop, and fails unless the
+forecast and the accuracy panel render with no page errors or CSP violations. Screenshots land in
+`web/e2e/shots/live-*.png`. Until the first forecast hours are scored, the panel reads "Collecting".
 
 ## Updating
 
