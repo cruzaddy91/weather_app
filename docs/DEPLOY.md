@@ -14,7 +14,7 @@ flowchart LR
     apigw --> api["Lambda: API<br/>arm64 container"]
     api -- "weather, geocode" --> ext["weather.gov, Nominatim"]
     api -- "read scoreboard.json only" --> lake["S3 lake bucket<br/>SSE-KMS, versioned"]
-    sched["EventBridge Scheduler<br/>:10 every hour"] --> pipe["Lambda: pipeline<br/>1 run at a time"]
+    sched["EventBridge Scheduler<br/>:10 every hour"] --> pipe["Lambda: pipeline<br/>300 s timeout"]
     pipe -- "observations, forecasts" --> ext
     pipe -- "read and write lake/" --> lake
     kms["KMS key, rotated"] -.-> lake
@@ -31,7 +31,7 @@ flowchart LR
 | No public buckets | Block Public Access on both; the site bucket is readable only by this CloudFront distribution (Origin Access Control) | nothing is served except through the CDN and its headers |
 | Recoverable writes | lake versioning; old versions expire after 30 days | a bad pipeline run can be rolled back object by object |
 | Exact deploys | images pushed with immutable tags, deployed by `sha256` digest; scanned on push | the stack runs exactly the image that passed the gates |
-| One pipeline at a time | reserved concurrency 1 | two runs can never write the lake at once |
+| One pipeline at a time | the run times out at 300 s, the schedule fires every 3600 s, and the scheduler never retries; `RESERVE=true` adds reserved concurrency 1 once the account limit allows it | two scheduled runs can never write the lake at once |
 | Throttling | HTTP API: 10 requests per second, burst 20 | a burst cannot run up cost or flood weather.gov |
 | Privacy in logs | access logs and app logs record paths, never query strings | a search is the user's location |
 
@@ -79,9 +79,9 @@ deploy/aws/deploy.sh app
 ```
 
 Creates or updates everything in the diagram, pinned to the digest from step 2. The first run takes
-5 to 10 minutes, mostly CloudFront. On a new account whose Lambda concurrency limit is 10, it fails
-on the reserved concurrency. Then run `RESERVE=false deploy/aws/deploy.sh app` and request a higher
-limit in Service Quotas. Azure counterpart is `az deployment group create` with a Bicep file
+5 to 10 minutes, mostly CloudFront. Reserved concurrency is off by default, because a new account's
+Lambda limit is 10 and AWS keeps all 10 unreserved. After raising the limit in Service Quotas,
+`RESERVE=true deploy/aws/deploy.sh app` turns it on. Azure counterpart is `az deployment group create` with a Bicep file
 (Container Apps or Functions, Storage with customer managed keys in Key Vault, Front Door).
 
 ### 4. Site

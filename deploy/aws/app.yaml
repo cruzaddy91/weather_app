@@ -14,10 +14,11 @@ Parameters:
   ReservePipelineConcurrency:
     Type: String
     AllowedValues: ['true', 'false']
-    Default: 'true'
+    Default: 'false'
     Description: >
-      Reserve exactly 1 concurrent pipeline run, so two runs can never overlap. Needs an account
-      concurrency limit above 10; set false on a new account with a limit of 10.
+      Reserve exactly 1 concurrent pipeline run. Off by default: a new account's limit is 10 and
+      AWS keeps all 10 unreserved. Scheduled runs cannot overlap anyway (timeout 300 s, period
+      3600 s, no retries). Turn on once the account limit is raised.
   ScheduleState:
     Type: String
     AllowedValues: [ENABLED, DISABLED]

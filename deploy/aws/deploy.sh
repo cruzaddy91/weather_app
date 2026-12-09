@@ -50,7 +50,7 @@ app)
   IMAGE_URI="$(cat deploy/aws/.image-uri)"
   aws cloudformation deploy --region "$REGION" --stack-name "$APP_STACK" \
     --template-file deploy/aws/app.yaml --capabilities CAPABILITY_IAM \
-    --parameter-overrides "ImageUri=$IMAGE_URI" "ReservePipelineConcurrency=${RESERVE:-true}"
+    --parameter-overrides "ImageUri=$IMAGE_URI" "ReservePipelineConcurrency=${RESERVE:-false}"
   echo "Site: $(out "$APP_STACK" URL)"
   ;;
 
