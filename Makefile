@@ -1,7 +1,7 @@
 # Portable Makefile. Bash (not zsh) so it runs on Linux CI and macOS alike.
 SHELL := /bin/bash
 
-.PHONY: help venv legacy legacy-check api-dev test-py lint-py fixtures model-install model-data model-select test-model lint-model mock pipeline-install pipeline-run pipeline-score test-pipeline lint-pipeline bench image image-smoke web-install dev dev-live lint-web typecheck test-web build e2e verify clean
+.PHONY: help venv legacy legacy-check api-dev test-py lint-py fixtures model-install model-data model-select test-model lint-model mock pipeline-install pipeline-run pipeline-score test-pipeline lint-pipeline bench image image-smoke lint-deploy web-install dev dev-live lint-web typecheck test-web build e2e verify clean
 
 # The repo's pinned Python (.python-version), never whichever virtual environment the shell has
 # active. Falls back to python3.12, then python3, on machines without pyenv, such as Linux CI.
@@ -27,6 +27,7 @@ help:
 	@echo "make bench          -- before and after timings into docs/BENCHMARKS.md (about 3 minutes)"
 	@echo "make image        -- the Lambda container image (arm64), one image for the API and the pipeline"
 	@echo "make image-smoke  -- run the image under the Lambda emulator; live calls to weather.gov"
+	@echo "make lint-deploy    -- cfn-lint both CloudFormation templates; deploy steps are in docs/DEPLOY.md"
 	@echo "make web-install   -- install the front end's locked dependencies (npm ci)"
 	@echo "make dev           -- front end at http://localhost:3000 on mock data"
 	@echo "make dev-live      -- API on :8000 plus the front end on :3000, real weather"
@@ -106,6 +107,11 @@ image:
 image-smoke: image
 	$(VPY) tools/image_smoke.py
 
+lint-deploy: $(VPY)
+	$(VPY) -m pip install -q -r deploy/requirements-dev.txt
+	$(VENV)/bin/cfn-lint deploy/aws/registry.yaml deploy/aws/app.yaml
+	bash -n deploy/aws/deploy.sh
+
 mock: $(VPY)
 	$(VPY) tools/export_mock.py
 
@@ -136,7 +142,7 @@ build: web/node_modules
 e2e: web/node_modules
 	cd web && npm run build:mock && npm run e2e
 
-verify: $(VPY) lint-py test-py lint-model test-model lint-pipeline test-pipeline lint-web typecheck test-web e2e
+verify: $(VPY) lint-py test-py lint-model test-model lint-pipeline test-pipeline lint-deploy lint-web typecheck test-web e2e
 	PYTHONDONTWRITEBYTECODE=1 $(VPY) -m py_compile legacy/weather_app.py legacy/weather_scraper.py
 	@echo "ok verify"
 

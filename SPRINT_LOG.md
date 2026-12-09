@@ -181,3 +181,22 @@ flowchart LR
   came through, deep health was green, and the pipeline completed a live 12-station run (84 calls,
   15.3 s). The first two runs found E18.
 - **Rollback.** `git revert` the S6a commit; nothing is deployed yet.
+
+## S6b: AWS and security, as code (2026-12-09)
+
+- **Did.** Two CloudFormation stacks. [registry.yaml](deploy/aws/registry.yaml) holds ECR with
+  immutable tags, scan on push, a 10-image lifecycle, and a pull policy for this account's
+  `weather-app-*` functions only. [app.yaml](deploy/aws/app.yaml) holds a customer managed KMS key
+  (rotated) for the lake and logs, and a versioned lake bucket with Bucket Keys and TLS-only
+  access. It defines one role per function (the API reads one object; the pipeline reads and
+  writes `lake/*`; KMS only through S3), both functions from one image pinned by digest, and the
+  pipeline at reserved concurrency 1. It also defines a GET-only HTTP API throttled at 10 per
+  second with query-free access logs, an hourly EventBridge schedule, and CloudFront serving the
+  private site bucket through OAC, with `/v1/*` sent to the API. [deploy.sh](deploy/aws/deploy.sh)
+  runs one step per call, and [docs/DEPLOY.md](docs/DEPLOY.md) explains each command, with its
+  Azure counterpart, rollback, and teardown.
+- **Verified.** cfn-lint 1.61.0 passes on both templates and is part of `make verify`. Review
+  before deploy removed a lake policy statement that would have denied every pipeline write
+  (E20), and added the ECR pull policy that a CloudFormation-created image function needs.
+- **Rollback.** Nothing is deployed until Addy runs the steps; then `deploy.sh app` with an
+  earlier digest, or delete the stacks as the runbook describes.

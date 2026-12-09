@@ -37,3 +37,4 @@ test-results/
 # the mock data, and the deploy load it, and retraining takes about 3 minutes plus a download.
 model/data/
 pipeline/lake/
+deploy/aws/.image-uri

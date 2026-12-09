@@ -1,0 +1,472 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Weather app (S6b). One CloudFront domain serves the static site from a private S3 bucket and
+  routes /v1/* to an HTTP API in front of the API Lambda. EventBridge Scheduler runs the pipeline
+  Lambda hourly into an S3 data lake encrypted with a customer managed KMS key. Each function has
+  its own role with only what it needs. Deploy in us-east-1 with CAPABILITY_IAM.
+
+Parameters:
+  ImageUri:
+    Type: String
+    AllowedPattern: '^\d{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/weather-app@sha256:[a-f0-9]{64}$'
+    ConstraintDescription: repository@sha256:digest. A digest, not a tag, so a deploy is exact.
+    Description: The image both functions run, pinned by digest
+  ReservePipelineConcurrency:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: >
+      Reserve exactly 1 concurrent pipeline run, so two runs can never overlap. Needs an account
+      concurrency limit above 10; set false on a new account with a limit of 10.
+  ScheduleState:
+    Type: String
+    AllowedValues: [ENABLED, DISABLED]
+    Default: ENABLED
+
+Conditions:
+  ReserveOne: !Equals [!Ref ReservePipelineConcurrency, 'true']
+
+Resources:
+  # ---------------------------------------------------------------------------------------------
+  # Encryption at rest: one customer managed key for the lake and the log groups, rotated yearly.
+  # ---------------------------------------------------------------------------------------------
+  DataKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: Weather app lake and logs
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AccountAdmin # IAM policies in this account decide who else may use the key
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:aws:iam::${AWS::AccountId}:root'
+            Action: 'kms:*'
+            Resource: '*'
+          - Sid: CloudWatchLogs # only for this stack's log groups
+            Effect: Allow
+            Principal:
+              Service: !Sub 'logs.${AWS::Region}.amazonaws.com'
+            Action: [kms:Encrypt*, kms:Decrypt*, kms:ReEncrypt*, kms:GenerateDataKey*, kms:Describe*]
+            Resource: '*'
+            Condition:
+              ArnLike:
+                kms:EncryptionContext:aws:logs:arn: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/weather-app/*'
+
+  DataKeyAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: alias/weather-app-data
+      TargetKeyId: !Ref DataKey
+
+  # ---------------------------------------------------------------------------------------------
+  # The data lake: private, KMS encrypted, versioned (an overwrite can be undone for 30 days).
+  # ---------------------------------------------------------------------------------------------
+  LakeBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt DataKey.Arn
+            BucketKeyEnabled: true # one data key per bucket session: far fewer KMS calls and cost
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireOldVersions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30
+          - Id: AbortIncompleteUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+
+  LakeBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref LakeBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport # data in transit: TLS only, for every caller
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt LakeBucket.Arn, !Sub '${LakeBucket.Arn}/*']
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  # ---------------------------------------------------------------------------------------------
+  # Logs: 14 days, encrypted with the data key.
+  # ---------------------------------------------------------------------------------------------
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /weather-app/api
+      RetentionInDays: 14
+      KmsKeyId: !GetAtt DataKey.Arn
+
+  PipelineLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /weather-app/pipeline
+      RetentionInDays: 14
+      KmsKeyId: !GetAtt DataKey.Arn
+
+  AccessLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /weather-app/http-api
+      RetentionInDays: 14
+      KmsKeyId: !GetAtt DataKey.Arn
+
+  # ---------------------------------------------------------------------------------------------
+  # Least privilege. The API may read one object; the pipeline may read and write under lake/.
+  # KMS use is allowed only through S3 (kms:ViaService), never directly.
+  # ---------------------------------------------------------------------------------------------
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: api
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub '${ApiLogs.Arn}:*'
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub '${LakeBucket.Arn}/lake/scoreboard.json'
+              - Effect: Allow
+                Action: kms:Decrypt
+                Resource: !GetAtt DataKey.Arn
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub 's3.${AWS::Region}.amazonaws.com'
+
+  PipelineRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: pipeline
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub '${PipelineLogs.Arn}:*'
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub '${LakeBucket.Arn}/lake/*'
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt LakeBucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: ['lake/*']
+              - Effect: Allow
+                Action: [kms:Decrypt, kms:GenerateDataKey]
+                Resource: !GetAtt DataKey.Arn
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub 's3.${AWS::Region}.amazonaws.com'
+
+  # ---------------------------------------------------------------------------------------------
+  # Functions: one image, two entry points, arm64 (Graviton).
+  # ---------------------------------------------------------------------------------------------
+  ApiFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: weather-app-api
+      PackageType: Image
+      Code: {ImageUri: !Ref ImageUri}
+      Architectures: [arm64]
+      MemorySize: 1024 # also buys CPU; the model and pandas cold-start faster with it
+      Timeout: 20
+      Role: !GetAtt ApiRole.Arn
+      LoggingConfig: {LogGroup: !Ref ApiLogs, LogFormat: Text}
+      Environment:
+        Variables:
+          LAKE_URI: !Sub 's3://${LakeBucket}/lake'
+          LOG_LEVEL: INFO
+          ALLOWED_ORIGINS: '' # same origin through CloudFront: no CORS needed
+
+  PipelineFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: weather-app-pipeline
+      PackageType: Image
+      Code: {ImageUri: !Ref ImageUri}
+      ImageConfig:
+        Command: [weather_pipeline.job.handler]
+      Architectures: [arm64]
+      MemorySize: 1024
+      Timeout: 300 # a cold 12-station run takes about 15 s at the weather.gov rate limit
+      ReservedConcurrentExecutions: !If [ReserveOne, 1, !Ref 'AWS::NoValue']
+      Role: !GetAtt PipelineRole.Arn
+      LoggingConfig: {LogGroup: !Ref PipelineLogs, LogFormat: Text}
+      Environment:
+        Variables:
+          LAKE_URI: !Sub 's3://${LakeBucket}/lake'
+          LOG_LEVEL: WARNING # every upstream line at INFO is 100+ lines an hour; warnings tell the story
+
+  # ---------------------------------------------------------------------------------------------
+  # HTTP API: GET /v1/* only, throttled so a burst cannot run up cost or hammer weather.gov.
+  # ---------------------------------------------------------------------------------------------
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: weather-app
+      ProtocolType: HTTP
+
+  ApiIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt ApiFunction.Arn
+      PayloadFormatVersion: '2.0'
+
+  ApiRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'GET /v1/{proxy+}'
+      Target: !Sub 'integrations/${ApiIntegration}'
+
+  ApiStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+      AccessLogSettings:
+        DestinationArn: !GetAtt AccessLogs.Arn
+        # No query string: it holds the user's location search.
+        Format: '{"requestId":"$context.requestId","path":"$context.path","status":"$context.status","ms":"$context.responseLatency","integrationMs":"$context.integrationLatency"}'
+
+  ApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ApiFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/GET/v1/*'
+
+  # ---------------------------------------------------------------------------------------------
+  # Schedule: 10 minutes past every hour (weather.gov posts the routine report near :53).
+  # ---------------------------------------------------------------------------------------------
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: scheduler.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref 'AWS::AccountId'
+      Policies:
+        - PolicyName: invoke-pipeline
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt PipelineFunction.Arn
+
+  HourlySchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: weather-app-hourly
+      ScheduleExpression: cron(10 * * * ? *)
+      ScheduleExpressionTimezone: UTC
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      State: !Ref ScheduleState
+      Target:
+        Arn: !GetAtt PipelineFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"source": "schedule"}'
+        RetryPolicy:
+          MaximumRetryAttempts: 0 # the next hour is the retry; failed stations go first then
+
+  # ---------------------------------------------------------------------------------------------
+  # Static site and the one public domain (pattern from Focus Dashboard's hosting.yaml).
+  # ---------------------------------------------------------------------------------------------
+  SiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256 # public content; SSE-S3 keeps OAC reads simple
+
+  OriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: weather-app-oac
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  CleanUrls:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: weather-app-clean-urls
+      AutoPublish: true
+      FunctionConfig:
+        Comment: / to /index.html, /about to /about.html
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var uri = request.uri;
+          if (uri.endsWith('/')) { request.uri = uri + 'index.html'; }
+          else if (!uri.includes('.')) { request.uri = uri + '.html'; }
+          return request;
+        }
+
+  SecurityHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: weather-app-security-headers
+        SecurityHeadersConfig:
+          ContentSecurityPolicy:
+            # Inline scripts are pinned again by the build's meta CSP (scripts/csp-hash.mjs).
+            ContentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+            Override: true
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 63072000
+            IncludeSubdomains: true
+            Override: true
+          FrameOptions: {FrameOption: DENY, Override: true}
+          ContentTypeOptions: {Override: true}
+          ReferrerPolicy: {ReferrerPolicy: no-referrer, Override: true}
+        CustomHeadersConfig:
+          Items:
+            - Header: Permissions-Policy
+              Value: 'geolocation=(), camera=(), microphone=(), payment=(), usb=()'
+              Override: true
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: weather-app
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        PriceClass: PriceClass_100
+        Origins:
+          - Id: site
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt OriginAccessControl.Id
+            S3OriginConfig: {OriginAccessIdentity: ''}
+          - Id: api
+            DomainName: !Sub '${HttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+        DefaultCacheBehavior:
+          TargetOriginId: site
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # managed CachingOptimized
+          ResponseHeadersPolicyId: !Ref SecurityHeaders
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt CleanUrls.FunctionMetadata.FunctionARN
+        CacheBehaviors:
+          - PathPattern: /v1/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # managed CachingDisabled; the API caches
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # AllViewerExceptHostHeader
+            ResponseHeadersPolicyId: !Ref SecurityHeaders
+        CustomErrorResponses:
+          - {ErrorCode: 403, ResponseCode: 404, ResponsePagePath: /404.html}
+          - {ErrorCode: 404, ResponseCode: 404, ResponsePagePath: /404.html}
+
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontRead
+            Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub '${SiteBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution.Id}'
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt SiteBucket.Arn, !Sub '${SiteBucket.Arn}/*']
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+Outputs:
+  URL:
+    Description: The site
+    Value: !Sub 'https://${Distribution.DomainName}'
+  SiteBucketName:
+    Value: !Ref SiteBucket
+  DistributionId:
+    Value: !Ref Distribution
+  LakeBucketName:
+    Value: !Ref LakeBucket
+  PipelineFunctionName:
+    Value: !Ref PipelineFunction
+  ApiEndpoint:
+    Description: Direct API Gateway URL, for debugging; the site uses /v1/* on the CloudFront domain
+    Value: !GetAtt HttpApi.ApiEndpoint

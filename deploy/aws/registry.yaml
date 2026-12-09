@@ -1,0 +1,38 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Weather app container registry (S6b). Deployed once, before the app stack, because Lambda needs
+  the image to exist. Tags are immutable and every push is scanned for known vulnerabilities.
+
+Resources:
+  Repository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: weather-app
+      ImageTagMutability: IMMUTABLE # a tag can never be repointed; deploys pin the digest anyway
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      EncryptionConfiguration:
+        EncryptionType: AES256
+      # Lambda pulls the image itself; only this account's weather-app functions may.
+      RepositoryPolicyText:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: LambdaPull
+            Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: [ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+            Condition:
+              StringLike:
+                aws:sourceArn: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:weather-app-*'
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {"rules": [{"rulePriority": 1, "description": "Keep the last 10 images",
+            "selection": {"tagStatus": "any", "countType": "imageCountMoreThan", "countNumber": 10},
+            "action": {"type": "expire"}}]}
+
+Outputs:
+  RepositoryUri:
+    Description: Push images here; the app stack takes repository@sha256:digest
+    Value: !GetAtt Repository.RepositoryUri
+  RepositoryArn:
+    Value: !GetAtt Repository.Arn

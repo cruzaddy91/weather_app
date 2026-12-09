@@ -1,0 +1,2 @@
+# Template lint only (S6b). Newest release at least two weeks old on 2026-12-09.
+cfn-lint==1.61.0
