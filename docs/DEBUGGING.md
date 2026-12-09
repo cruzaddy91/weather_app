@@ -77,3 +77,4 @@ failed keeps its checkpoint in `state.json` and runs first next time.
 | No model line on the chart | history fetch failed (fail-soft) or model file missing | `degraded`, then `/observations` lines for the request ID |
 | Slow first search, fast repeats | cold geocode and grid lookups, then the 30-day cache | `ms` on the Nominatim and `/points` lines |
 | Pipeline run took long | rate-limit wait on a cold backfill | `rate_limit_wait_s` in the run report |
+| Scoreboard looks wrong after a scoring change | the running sums in `score_state.json` predate the change | `python -m weather_pipeline score --rebuild` |

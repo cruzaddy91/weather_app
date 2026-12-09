@@ -1,0 +1,125 @@
+{
+  "meta": {
+    "date": "2026-12-09",
+    "machine": "arm64 Darwin",
+    "cpus": 12,
+    "python": "3.12.11",
+    "load": 3.00146484375,
+    "data": "BOI archive 2016 to 2026 (IEM)"
+  },
+  "features": {
+    "training": {
+      "rows": 381499,
+      "before_s": 0.35671991715207696,
+      "after_s": 0.07063341699540615
+    },
+    "serving": {
+      "rows": 24,
+      "before_s": 0.032503957860171795,
+      "after_s": 0.0020231669768691063
+    },
+    "same_hour_mean": {
+      "n": 95688,
+      "before_s": 0.008431000169366598,
+      "after_s": 0.0009462502785027027
+    }
+  },
+  "scoring": [
+    {
+      "history_days": 7,
+      "forecast_files": 504,
+      "full_s": 0.4570327498950064,
+      "update_s": 0.07799329189583659,
+      "update_files_read": 84
+    },
+    {
+      "history_days": 14,
+      "forecast_files": 1008,
+      "full_s": 0.8596637090668082,
+      "update_s": 0.08549491688609123,
+      "update_files_read": 84
+    }
+  ],
+  "workers": [
+    {
+      "limit": "no rate limit",
+      "workers": 1,
+      "calls": 84,
+      "wall_s": 6.891393291763961,
+      "rate_floor_s": 0.0,
+      "peak_in_flight": 5
+    },
+    {
+      "limit": "no rate limit",
+      "workers": 2,
+      "calls": 84,
+      "wall_s": 3.3587952093221247,
+      "rate_floor_s": 0.0,
+      "peak_in_flight": 10
+    },
+    {
+      "limit": "no rate limit",
+      "workers": 4,
+      "calls": 84,
+      "wall_s": 2.0987674593925476,
+      "rate_floor_s": 0.0,
+      "peak_in_flight": 20
+    },
+    {
+      "limit": "no rate limit",
+      "workers": 8,
+      "calls": 84,
+      "wall_s": 1.7810553330928087,
+      "rate_floor_s": 0.0,
+      "peak_in_flight": 40
+    },
+    {
+      "limit": "no rate limit",
+      "workers": 12,
+      "calls": 84,
+      "wall_s": 1.4771738327108324,
+      "rate_floor_s": 0.0,
+      "peak_in_flight": 60
+    },
+    {
+      "limit": "5 per second, burst 10 (production)",
+      "workers": 1,
+      "calls": 84,
+      "wall_s": 15.04667270835489,
+      "rate_floor_s": 14.8,
+      "peak_in_flight": 5
+    },
+    {
+      "limit": "5 per second, burst 10 (production)",
+      "workers": 2,
+      "calls": 84,
+      "wall_s": 15.059778208844364,
+      "rate_floor_s": 14.8,
+      "peak_in_flight": 8
+    },
+    {
+      "limit": "5 per second, burst 10 (production)",
+      "workers": 4,
+      "calls": 84,
+      "wall_s": 15.050043791998178,
+      "rate_floor_s": 14.8,
+      "peak_in_flight": 4
+    },
+    {
+      "limit": "5 per second, burst 10 (production)",
+      "workers": 8,
+      "calls": 84,
+      "wall_s": 15.044237749651074,
+      "rate_floor_s": 14.8,
+      "peak_in_flight": 8
+    },
+    {
+      "limit": "5 per second, burst 10 (production)",
+      "workers": 12,
+      "calls": 84,
+      "wall_s": 15.045233583077788,
+      "rate_floor_s": 14.8,
+      "peak_in_flight": 10
+    }
+  ]
+}

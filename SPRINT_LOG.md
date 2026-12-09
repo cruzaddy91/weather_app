@@ -144,3 +144,21 @@ flowchart LR
   1.94 °F MAE, our model 2.91 °F (still collecting).
 - **Rollback.** `git revert` the S5c commit; the API contract is unchanged except the new endpoint
   and header.
+
+## S5d: Performance, measured (2026-12-09)
+
+- **Did.** Rewrote the feature function as numpy gathers by position. The 7-day same-hour mean is
+  one O(n) pass with prefix sums (fold the series into rows of 24, cumulative sum per clock hour,
+  subtract), and local time is read once per hour instead of once per row. Serving asks for the one
+  origin it needs instead of building all of them and keeping one. S4's function is kept as the
+  oracle in `model/tests/reference_features.py`. The scoreboard is now streaming: running sums
+  per (source, station, lead), a watermark per station, and partition pruning by file name, so each
+  run reads a constant 28 files per station. `score --rebuild` recomputes from scratch. `make bench`
+  writes [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+- **Verified.** New features equal S4's within 0.0001 °F on synthetic data with gaps, on all
+  modes, on a non-hourly index, and on the 10-year Boise archive. The prefix-sum mean matches its
+  definition to 1e-12. Streaming scores equal a full recompute over 72 simulated hours, including
+  a station that stalled for 6 hours and caught up. Measured: training features 5.1x faster,
+  serving 16x, the scoreboard 10x at 14 days of history and growing. The worker sweep shows the
+  cold run pinned at the token-bucket floor (15.05 s against 14.8 s) at every worker count.
+- **Rollback.** `git revert` the S5d commit; outputs are unchanged, so the model file stays valid.

@@ -1,6 +1,7 @@
 import asyncio
 
 import httpx
+import numpy as np
 import pandas as pd
 import pytest
 from conftest import FakeNWS
@@ -159,10 +160,69 @@ def test_scoreboard_compares_only_hours_both_sources_forecast(tmp_path):
         }
     )
     lake.write_forecasts("BOI", issued, fc)
-    b = score.scoreboard(lake)
+    b = score.full(lake, through=t[-1])
     assert b["pairs"] == 2 and b["status"] == "collecting"
     assert b["by_source"]["nws"]["mae_f"] == pytest.approx(1.5)  # |31-30|, |33-31|; hour 3 excluded
     assert b["by_source"]["model"]["mae_f"] == pytest.approx(0.5)
+
+
+def simulate(lake, stations, hours, lag=None, rng=None):
+    """An hourly pipeline in miniature: each hour, observations land and both sources forecast."""
+    rng = rng or np.random.default_rng(7)
+    start = pd.Timestamp("2026-11-01T00:00Z")
+    for k in range(hours):
+        now = start + pd.Timedelta(hours=k)
+        for st in stations:
+            behind = lag and lag[0] == st and lag[1] <= k < lag[2]  # this station's observations stall
+            if not behind:
+                t = pd.date_range(
+                    now - pd.Timedelta(hours=lag[2] - lag[1] if lag else 0) - pd.Timedelta(hours=2), now, freq="h"
+                )
+                obs = pd.DataFrame(
+                    {
+                        "temp_f": 40 + np.sin(t.hour.to_numpy() / 4),
+                        "dew_f": 30.0,
+                        "wind_mph": 5.0,
+                        "alti_in": 30.0,
+                        "filled": False,
+                    },
+                    index=t,
+                )
+                lake.upsert_obs(st, obs)
+            tt = now + pd.to_timedelta(np.arange(1, 25), unit="h")
+            truth = 40 + np.sin(tt.hour.to_numpy() / 4)
+            fc = pd.DataFrame(
+                {
+                    "source": ["nws"] * 24 + ["model"] * 24,
+                    "target_time": list(tt) * 2,
+                    "temp_f": np.concatenate([truth + rng.normal(0, 2, 24), truth + rng.normal(0, 3, 24)]),
+                    "lead_h": list(range(1, 25)) * 2,
+                    "issued": now,
+                }
+            )
+            lake.write_forecasts(st, now, fc)
+        yield now
+
+
+def test_streaming_scores_equal_a_full_recompute(tmp_path):
+    lake = Lake(tmp_path)
+    reads = []
+    for now in simulate(lake, ["BOI", "SEA"], hours=72, lag=("SEA", 30, 36)):
+        board, work = score.update(lake, now)
+        reads.append(work["forecast_files_read"])
+    oracle = score.full(lake, through=pd.Timestamp(lake.read_json("scoreboard.json")["through"]))
+    assert board == oracle and board["pairs"] > 2000
+    # Each hourly update reads the files issued in the last 24 + 3 (settle) + 1 hours per station:
+    # a constant, however long the history gets. A full recompute here reads 72 per station.
+    assert reads[-20:] == [2 * (24 + 3 + 1)] * 20
+
+
+def test_rebuild_reproduces_the_streamed_sums(tmp_path):
+    lake = Lake(tmp_path)
+    for now in simulate(lake, ["BOI"], hours=40):
+        streamed, _ = score.update(lake, now)
+    rebuilt, work = score.rebuild(lake, now)
+    assert rebuilt == streamed and work["forecast_files_read"] == 40
 
 
 def test_a_transient_failure_is_retried_inside_the_run(tmp_path):

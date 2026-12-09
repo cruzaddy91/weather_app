@@ -27,51 +27,115 @@ FEATURES = ["t0", *[f"t_lag{k}" for k in LAGS], "dew0", "spread0", "wind0", "alt
 ]
 
 
-def rows(hourly: pd.DataFrame, tz: str, leads=LEADS, origin_every: int = 1, serving: bool = False) -> pd.DataFrame:
+def _at(a: np.ndarray, p: np.ndarray) -> np.ndarray:
+    """a[p], with NaN where p falls outside the array (before the first hour or after the last)."""
+    out = np.full(p.shape, np.nan)
+    ok = (p >= 0) & (p < len(a))
+    out[ok] = a[p[ok]]
+    return out
+
+
+def same_hour_mean(t: np.ndarray, days: int = DAYS, extra: int = 24) -> np.ndarray:
+    """m[i] = mean of t[i - 24], t[i - 48], ..., t[i - 24 * days], skipping NaN.
+
+    Computed with prefix sums in O(n), whatever `days` is. Folding the series into rows of 24
+    puts each clock hour in its own column, so a column-wise cumulative sum is a running sum per
+    clock hour, and the sum of the `days` previous days at row j is S[j-1] - S[j-1-days]. NaN
+    readings add 0 to the sum and 0 to a parallel count, so the mean skips them, as pandas does.
+    The result runs `extra` hours past the data, because a target up to 24 hours ahead still has a
+    fully observed past at its own clock hour.
+    """
+    n = len(t) + extra
+    rows_ = -(-n // 24)  # ceiling division
+    v = np.full(rows_ * 24, np.nan)
+    v[: len(t)] = t
+    v = v.reshape(rows_, 24)
+    known = ~np.isnan(v)
+    pad = np.zeros((days + 1, 24))
+    s = np.vstack([pad, np.cumsum(np.where(known, v, 0.0), axis=0)])  # s[j + days + 1] = sum rows 0..j
+    c = np.vstack([pad, np.cumsum(known, axis=0)])
+    # Previous `days` rows for row j: rows j-days .. j-1, i.e. s[j + days] - s[j].
+    total = s[days : days + rows_] - s[:rows_]
+    count = c[days : days + rows_] - c[:rows_]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        m = np.where(count > 0, total / count, np.nan)
+    return m.reshape(-1)[:n]
+
+
+def rows(
+    hourly: pd.DataFrame,
+    tz: str,
+    leads=LEADS,
+    origin_every: int = 1,
+    serving: bool = False,
+    origins: pd.DatetimeIndex | None = None,
+) -> pd.DataFrame:
     """One row per (origin, lead) with features, the target, and the origin and target times.
 
-    hourly: one row per UTC hour (data.parse output). Rows with no temperature at the origin or the
-    target are dropped; other gaps stay NaN (gradient boosting handles them; ridge imputes).
-    serving=True keeps rows whose target is still in the future (unknown y); the API uses this, so
-    training and serving share one feature function and cannot drift apart.
-    """
-    t = hourly["temp_f"]
-    base = pd.DataFrame(index=hourly.index)
-    base["t0"] = t
-    for k in LAGS:
-        base[f"t_lag{k}"] = t.shift(k)
-    base["dew0"] = hourly["dew_f"]
-    base["spread0"] = t - hourly["dew_f"]
-    base["wind0"] = hourly["wind_mph"]
-    base["alti0"] = hourly["alti_in"]
-    base["alti_d3"] = hourly["alti_in"] - hourly["alti_in"].shift(3)
-    # Mean temperature at the origin's clock hour over the previous DAYS days.
-    past_at_origin = pd.concat([t.shift(24 * d) for d in range(1, DAYS + 1)], axis=1).mean(axis=1)
+    hourly: one row per UTC hour, consecutive (data.parse output, or the lake). Rows with no
+    temperature at the origin or the target are dropped; other gaps stay NaN (gradient boosting
+    handles them; ridge imputes). serving=True keeps rows whose target is still in the future
+    (unknown y); the API uses this, so training and serving share one feature function and cannot
+    drift apart. `origins` limits the work to those hours: serving needs one origin, not all 190.
 
-    origins = base.iloc[::origin_every]
-    out = []
-    for h in leads:
-        f = origins.copy()
-        f["lead"] = h
-        f["yday"] = t.shift(24 - h).reindex(f.index)  # same clock hour as the target, one day earlier
-        # Recent diurnal cycle: how much warmer the target's clock hour ran than the origin's,
-        # averaged over the last DAYS days. All of those hours are at or before the origin.
-        past_at_target = pd.concat([t.shift(24 * d - h) for d in range(1, DAYS + 1)], axis=1).mean(axis=1)
-        f["diur7"] = (past_at_target - past_at_origin).reindex(f.index)
-        f["origin"] = f.index
-        f["target_time"] = f.index + pd.Timedelta(hours=h)
-        f["y"] = t.shift(-h).reindex(f.index)
-        out.append(f)
-    df = pd.concat(out, ignore_index=True)
-    local = df["target_time"].dt.tz_convert(tz)
-    hod = local.dt.hour + local.dt.minute / 60
-    doy = local.dt.dayofyear
-    df["hod_sin"], df["hod_cos"] = np.sin(2 * np.pi * hod / 24), np.cos(2 * np.pi * hod / 24)
-    df["doy_sin"], df["doy_cos"] = np.sin(2 * np.pi * doy / 365.25), np.cos(2 * np.pi * doy / 365.25)
-    df["local_hour"], df["local_doy"] = local.dt.hour, doy
-    df["origin_local_hour"] = df["origin"].dt.tz_convert(tz).dt.hour
-    df["origin_local_doy"] = df["origin"].dt.tz_convert(tz).dt.dayofyear
-    df = df.dropna(subset=["t0"] if serving else ["t0", "y"])
+    Every column is a numpy gather: feature value = series[origin position + offset], where the
+    offset is -k for a lag and +lead for the target. Nothing is computed once per lead except the
+    final index arithmetic, and the 7-day same-hour mean is one O(n) pass (same_hour_mean).
+    S4's loop version is kept in tests/reference_features.py, and a test holds the two equal.
+    """
+    idx = hourly.index
+    n = len(idx)
+    t = hourly["temp_f"].to_numpy("float64")
+    dew = hourly["dew_f"].to_numpy("float64")
+    alti = hourly["alti_in"].to_numpy("float64")
+    if origins is None:
+        pos = np.arange(0, n, origin_every)
+    else:
+        pos = idx.get_indexer(pd.DatetimeIndex(origins))
+        pos = pos[pos >= 0]
+    L = np.asarray(tuple(leads), dtype=np.int64)
+    rp, rl = np.tile(pos, len(L)), np.repeat(L, len(pos))  # lead-major, the S4 row order
+    tg = rp + rl  # target position
+
+    m = same_hour_mean(t)
+    cols: dict[str, object] = {"t0": t[rp]}
+    for k in LAGS:
+        cols[f"t_lag{k}"] = _at(t, rp - k)
+    cols["dew0"] = dew[rp]
+    cols["spread0"] = t[rp] - dew[rp]
+    cols["wind0"] = hourly["wind_mph"].to_numpy("float64")[rp]
+    cols["alti0"] = alti[rp]
+    cols["alti_d3"] = alti[rp] - _at(alti, rp - 3)
+    cols["lead"] = rl
+    cols["yday"] = _at(t, tg - 24)  # same clock hour as the target, one day earlier
+    cols["diur7"] = m[tg] - m[rp]  # how much warmer the target's clock hour ran, last 7 days
+
+    # Local calendar features: convert each hour once (n + 24 of them) and read its fields once,
+    # then gather, instead of converting n x 24 timestamps. Valid because the hours are consecutive.
+    hours = pd.date_range(idx[0], periods=n + 24, freq="h") if n else idx
+    contiguous = n == 0 or (idx[-1] - idx[0]) == pd.Timedelta(hours=n - 1)
+    origin_ts = idx[rp]
+    target_ts = origin_ts + pd.to_timedelta(rl, unit="h")
+    cols["origin"] = origin_ts
+    cols["target_time"] = target_ts
+    cols["y"] = _at(t, tg).astype(hourly["temp_f"].dtype)
+    if contiguous:
+        local = hours.tz_convert(tz)
+        hour, minute, yday = local.hour.to_numpy(), local.minute.to_numpy(), local.dayofyear.to_numpy()
+        th, tm, td, oh, od = hour[tg], minute[tg], yday[tg], hour[rp], yday[rp]
+    else:  # not expected from parse or the lake, but stay correct: convert every timestamp
+        tl, ol = target_ts.tz_convert(tz), origin_ts.tz_convert(tz)
+        th, tm, td = tl.hour.to_numpy(), tl.minute.to_numpy(), tl.dayofyear.to_numpy()
+        oh, od = ol.hour.to_numpy(), ol.dayofyear.to_numpy()
+    hod, doy = th + tm / 60, td
+    cols["hod_sin"], cols["hod_cos"] = np.sin(2 * np.pi * hod / 24), np.cos(2 * np.pi * hod / 24)
+    cols["doy_sin"], cols["doy_cos"] = np.sin(2 * np.pi * doy / 365.25), np.cos(2 * np.pi * doy / 365.25)
+    cols["local_hour"], cols["local_doy"] = th, td
+    cols["origin_local_hour"], cols["origin_local_doy"] = oh, od
+
+    df = pd.DataFrame(cols)
+    keep = ~np.isnan(df["t0"].to_numpy()) if serving else ~(np.isnan(df["t0"].to_numpy()) | df["y"].isna().to_numpy())
+    df = df[keep]
     return df.astype({c: "float32" for c in FEATURES if c != "lead"})
 
 

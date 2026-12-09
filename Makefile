@@ -1,7 +1,7 @@
 # Portable Makefile. Bash (not zsh) so it runs on Linux CI and macOS alike.
 SHELL := /bin/bash
 
-.PHONY: help venv legacy legacy-check api-dev test-py lint-py fixtures model-install model-data model-select test-model lint-model mock pipeline-install pipeline-run pipeline-score test-pipeline lint-pipeline web-install dev dev-live lint-web typecheck test-web build e2e verify clean
+.PHONY: help venv legacy legacy-check api-dev test-py lint-py fixtures model-install model-data model-select test-model lint-model mock pipeline-install pipeline-run pipeline-score test-pipeline lint-pipeline bench web-install dev dev-live lint-web typecheck test-web build e2e verify clean
 
 # The repo's pinned Python (.python-version), never whichever virtual environment the shell has
 # active. Falls back to python3.12, then python3, on machines without pyenv, such as Linux CI.
@@ -24,6 +24,7 @@ help:
 	@echo "make pipeline-run   -- one ETL run: 12 stations, parallel, rate limited, into pipeline/lake"
 	@echo "make pipeline-score -- NWS vs our model, paired MAE by lead and station, from the lake"
 	@echo "make test-pipeline  -- pipeline tests offline: scheduler, idempotence, failure isolation"
+	@echo "make bench          -- before and after timings into docs/BENCHMARKS.md (about 3 minutes)"
 	@echo "make web-install   -- install the front end's locked dependencies (npm ci)"
 	@echo "make dev           -- front end at http://localhost:3000 on mock data"
 	@echo "make dev-live      -- API on :8000 plus the front end on :3000, real weather"
@@ -93,6 +94,9 @@ test-pipeline: pipeline-install
 
 lint-pipeline: $(VPY)
 	cd pipeline && ../$(VENV)/bin/ruff check . && ../$(VENV)/bin/ruff format --check .
+
+bench: pipeline-install
+	$(VPY) tools/bench.py
 
 mock: $(VPY)
 	$(VPY) tools/export_mock.py

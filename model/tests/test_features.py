@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+from reference_features import rows_reference
 
 from weather_model import data, features, select
 
@@ -104,3 +105,48 @@ def test_paired_bootstrap_brackets_a_known_difference():
     )
     lo, hi = select.paired_bootstrap(df, np.full(n, 1.0), np.full(n, 2.0), reps=200)
     assert lo == pytest.approx(-1.0) and hi == pytest.approx(-1.0)
+
+
+# --- S5d: the vectorized rows() must equal S4's loop version -----------------------------------------
+
+
+def gappy():
+    h = synthetic(40)
+    h.iloc[100:130, 0] = np.nan  # a day without temperature
+    h.iloc[300:303] = np.nan  # three hours without anything
+    h.iloc[500, 3] = np.nan  # one missing pressure
+    return h
+
+
+@pytest.mark.parametrize("kw", [{}, {"origin_every": 5}, {"serving": True}, {"leads": (1, 6, 24)}])
+def test_vectorized_rows_equal_the_s4_loop(kw):
+    h = gappy()
+    # 1e-4 F: S4 averaged in float32, the rewrite in float64; nothing else may differ.
+    pd.testing.assert_frame_equal(rows_reference(h, TZ, **kw), features.rows(h, TZ, **kw), rtol=0, atol=1e-4)
+
+
+def test_one_origin_equals_that_origin_cut_from_all_rows():
+    h = gappy()
+    o = h.index[700]
+    full = rows_reference(h.loc[:o], TZ, serving=True)
+    full = full[full.origin == o].reset_index(drop=True)
+    one = features.rows(h.loc[:o], TZ, serving=True, origins=[o]).reset_index(drop=True)
+    assert len(one) == 24
+    pd.testing.assert_frame_equal(full, one, rtol=0, atol=1e-4)
+
+
+def test_same_hour_mean_matches_the_definition():
+    rng = np.random.default_rng(3)
+    t = rng.normal(50, 10, 24 * 12)
+    t[rng.choice(len(t), 40, replace=False)] = np.nan
+    m = features.same_hour_mean(t)
+    for i in range(len(t) + 24):
+        past = [t[i - 24 * d] for d in range(1, features.DAYS + 1) if 0 <= i - 24 * d < len(t)]
+        past = [v for v in past if not np.isnan(v)]
+        expected = np.mean(past) if past else np.nan
+        np.testing.assert_allclose(m[i], expected, rtol=1e-12, err_msg=str(i))
+
+
+def test_a_non_hourly_index_takes_the_slow_path_and_stays_correct():
+    h = gappy().iloc[::2]  # every other hour; positions no longer equal hours
+    pd.testing.assert_frame_equal(rows_reference(h, TZ), features.rows(h, TZ), rtol=0, atol=1e-4)

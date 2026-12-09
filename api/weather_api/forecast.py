@@ -125,8 +125,7 @@ class Forecaster:
             return None
         origin = t.last_valid_index()
         frame = hourly.loc[:origin]
-        rows = features.rows(frame, tz, serving=True)
-        rows = rows[rows["origin"] == origin].sort_values("lead")
+        rows = features.rows(frame, tz, serving=True, origins=[origin])  # 24 rows, not 190 x 24
         if len(rows) != len(features.LEADS):
             return None
         bundle = self._load()
