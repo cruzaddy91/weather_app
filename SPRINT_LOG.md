@@ -216,3 +216,21 @@ flowchart LR
   live page loaded no forecast while curl said all was well (E23).
 - **Rollback.** `deploy.sh app` with an earlier digest, `deploy.sh site` from an earlier commit,
   or `ScheduleState=DISABLED` to pause the pipeline.
+
+## S7: Gold controls (2026-12-09)
+
+- **Shipped.** CI runs the `make verify` gates as parallel `python` and `web` jobs, with every
+  action pinned to a commit SHA and a read-only token. CodeQL runs security-extended queries on
+  Python, TypeScript, and the workflows, on every change and weekly. Dependabot groups weekly
+  updates for pip, npm, Docker, and Actions with a 14-day cooldown. Secret scanning, push
+  protection, private vulnerability reporting, and Dependabot alerts are on. A ruleset makes
+  `main` take changes only through pull requests with all five checks green and linear history.
+  [SECURITY.md](SECURITY.md) and [CHANGELOG.md](CHANGELOG.md) shipped with the
+  [v1.0.0 release](https://github.com/cruzaddy91/weather_app/releases/tag/v1.0.0).
+- **Verified.** Both CI jobs were rehearsed from a fresh clone before the push (Python in a Linux
+  container), then passed on GitHub with CodeQL on the first run.
+- **Fixed on the way.** The first push was declined for a personal commit email (E24). The 2025
+  app now runs from `legacy/` at addycruz-weather-legacy.streamlit.app, where Nominatim refuses
+  the shared cloud addresses (E25). The course notebook, which carries the instructor's prompt, is
+  no longer tracked.
+- **Rollback.** Delete the ruleset or the release in GitHub settings; the workflows are files.

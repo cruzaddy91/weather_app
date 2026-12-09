@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://github.com/cruzaddy91/weather_app/actions/workflows/ci.yml"><img src="https://github.com/cruzaddy91/weather_app/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="https://github.com/cruzaddy91/weather_app/actions/workflows/codeql.yml"><img src="https://github.com/cruzaddy91/weather_app/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL" /></a>
-  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S7-555555?style=flat-square" alt="Status" /></a>
+  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-v1.0.0-555555?style=flat-square" alt="Status" /></a>
   <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/target-gold-0369a1?style=flat-square" alt="Target tier" /></a>
 </p>
 
@@ -70,7 +70,7 @@
 - [x] S6a. Cloud-ready locally: S3 lake, Lambda handlers, container image, `/v1/scores`
 - [x] S6b. AWS and security: CloudFormation, KMS, least-privilege IAM, deploy runbook ([DEPLOY.md](docs/DEPLOY.md))
 - [x] S6c. Live on AWS with the scheduled pipeline and an accuracy panel, smoke tested in both engines
-- [ ] S7. Gold controls (CI, Dependabot, scanning, branch protection, release)
+- [x] S7. Gold controls: CI, CodeQL, Dependabot, secret scanning, protected `main`, [v1.0.0](https://github.com/cruzaddy91/weather_app/releases/tag/v1.0.0)
 - [ ] S8. Portfolio before and after page, with measured numbers
 
 ---
