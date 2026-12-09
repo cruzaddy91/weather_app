@@ -1,0 +1,27 @@
+# Weekly, grouped update PRs. The 14-day cooldown matches the repo rule that a pinned version must
+# be at least two weeks old: brand-new releases (and most hijacked ones) are pulled within days.
+# legacy/ is the frozen 2025 course build and is deliberately left out.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directories: [/api, /model, /pipeline, /deploy]
+    schedule: {interval: weekly, day: monday}
+    cooldown: {default-days: 14}
+    groups:
+      python: {patterns: ['*']}
+  - package-ecosystem: npm
+    directory: /web
+    schedule: {interval: weekly, day: monday}
+    cooldown: {default-days: 14}
+    groups:
+      web: {patterns: ['*']}
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule: {interval: weekly, day: monday}
+    cooldown: {default-days: 14}
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly, day: monday}
+    cooldown: {default-days: 14}
+    groups:
+      actions: {patterns: ['*']}

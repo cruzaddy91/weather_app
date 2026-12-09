@@ -1,0 +1,75 @@
+# The same gates as `make verify`, split so Python and web run in parallel. Every action is pinned
+# to a full commit SHA (a tag can be moved; a SHA cannot), with the tag in a comment for Dependabot.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: python
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: |
+            legacy/requirements.txt
+            api/requirements*.txt
+            model/requirements.txt
+            pipeline/requirements*.txt
+            deploy/requirements-dev.txt
+      - name: API lint and tests
+        run: make lint-py test-py PYTHON=python
+      - name: Model lint and tests
+        run: make lint-model test-model PYTHON=python
+      - name: Pipeline lint and tests
+        run: make lint-pipeline test-pipeline PYTHON=python
+      - name: CloudFormation lint
+        run: make lint-deploy PYTHON=python
+      - name: Course build still compiles
+        run: .venv/bin/python -m py_compile legacy/weather_app.py legacy/weather_scraper.py
+
+  web:
+    name: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        run: make web-install
+      - name: Lint, types, unit tests
+        run: make lint-web typecheck test-web
+      - name: Browsers for the E2E gate
+        working-directory: web
+        run: npx playwright install --with-deps chromium webkit
+      - name: E2E in Chromium and WebKit, phone and desktop, dark and light
+        run: make e2e
+      - name: Keep screenshots for review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-shots
+          path: web/e2e/shots/
+          retention-days: 14
