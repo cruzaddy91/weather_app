@@ -234,3 +234,20 @@ flowchart LR
   the shared cloud addresses (E25). The course notebook, which carries the instructor's prompt, is
   no longer tracked.
 - **Rollback.** Delete the ruleset or the release in GitHub settings; the workflows are files.
+
+## S8: Before and after, measured (2026-12-09)
+
+- **Shipped.** [tools/before_after.py](tools/before_after.py) (`make before-after`) runs one view
+  of the 2025 default location through both builds, live: the 2025 Streamlit script under its
+  AppTest harness and `GET /v1/weather` on the FastAPI app, each instrumented at its HTTP client so
+  calls, wire bytes, and parsed bytes are counted the same way, median of 3 runs. It writes
+  [docs/BEFORE_AFTER.md](docs/BEFORE_AFTER.md) and the JSON the new `/before-after` page imports,
+  so no number on the page is typed by hand.
+- **Result.** First view 3,448 ms to 840 ms; next view 3,201 ms to 1 ms; upstream calls on
+  every 2025 view 6, on a repeat rebuild view 0. The rebuild's first view makes more calls
+  (9 against 6) and moves more bytes (86.6 KB against 24.1 KB on the wire) because it fetches
+  8 days of observations for the model; the page says so beside the table.
+- **Verified.** The E2E gate reaches the page from the footer link in all 8 cases (numbers match
+  the JSON, both screenshots decode, no sideways scroll); on a phone, four-column tables become
+  labeled cards. The live smoke test loads it in both engines on a phone and a desktop.
+- **Rollback.** `deploy.sh site` from the previous commit.

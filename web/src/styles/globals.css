@@ -115,3 +115,32 @@ tbody th{font-weight:600}
 .scores-panel tr.total th,.scores-panel tr.total td{font-weight:700;border-bottom:0}
 
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:13px;padding:0 4px}
+
+/* Before and after page */
+.story a{color:var(--accent);text-underline-offset:2px}
+.story .topbar{justify-content:space-between}
+.story .brand{text-decoration:none}
+.back{font-size:15px}
+.story-hero h1{font-family:var(--serif);font-size:clamp(28px,5vw,40px);line-height:1.15;margin:0 0 12px}
+.lede{max-width:68ch;margin:0 0 18px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.tile{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--hair);border-radius:var(--radius-sm)}
+.tile-v{font-size:34px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.tile-k{font-size:14px;color:var(--muted)}
+.shots{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:800px){.shots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.shots figure{margin:0}
+.shots img{display:block;width:100%;height:auto;border:1px solid var(--hair);border-radius:var(--radius-sm)}
+.shots figcaption{font-size:14px;color:var(--muted);padding-top:8px}
+.compare th[scope=row]{white-space:normal}
+.compare.wrap th,.compare.wrap td{white-space:normal;vertical-align:top}
+/* Phones: a four-column comparison becomes one card per row, each value labeled. */
+@media (max-width:699px){
+  .compare.wrap thead{display:none}
+  .compare.wrap tr{display:block;padding:12px 0;border-bottom:1px solid var(--hair)}
+  .compare.wrap th,.compare.wrap td{display:block;border:0;padding:3px 0}
+  .compare.wrap td::before{content:attr(data-label);display:block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+}
+.note{font-size:14px;margin-top:12px;max-width:80ch}
+.links ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.foot a{color:inherit}

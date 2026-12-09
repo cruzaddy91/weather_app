@@ -49,15 +49,26 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       const shown = await page.getByTestId('error').textContent({ timeout: 500 }).catch(() => null)
       errors.push(shown ? `page says: ${shown}` : e.message.split('\n')[0])
     }
-    const flat = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
-    const csp = await page.evaluate(() => window.__csp)
+    let flat = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     await page.screenshot({ path: join(shots, `live-${engineName}-${device}.png`), fullPage: true })
+    let story = false
+    try {
+      await page.goto(new URL('/before-after', url).href, { waitUntil: 'networkidle', timeout: 30000 })
+      await page.getByTestId('before-after').waitFor({ timeout: 10000 })
+      await page.evaluate(() => Promise.all([...document.querySelectorAll('.shots img')].map((i) => i.decode())))
+      story = await page.evaluate(() => [...document.querySelectorAll('.shots img')].filter((i) => i.naturalWidth > 0).length === 2)
+      flat = flat && (await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+      await page.screenshot({ path: join(shots, `live-${engineName}-${device}-before-after.png`), fullPage: true })
+    } catch (e) {
+      errors.push(`before-after: ${e.message.split('\n')[0]}`)
+    }
+    const csp = await page.evaluate(() => window.__csp)
 
-    const bad = !rendered || !scores || !flat || csp.length > 0 || errors.length > 0
+    const bad = !rendered || !scores || !story || !flat || csp.length > 0 || errors.length > 0
     if (bad) failures++
     console.log(
       `${bad ? 'FAIL' : 'ok  '} ${engineName} ${device}: render ${rendered ? 'ok' : 'FAIL'}, scores "${scores.trim() || 'missing'}", ` +
-        `layout ${flat ? 'ok' : 'FAIL'}, api [${api.join(', ')}], csp ${csp.length}, errors ${errors.length ? errors.join(' | ') : 0}`,
+        `before-after ${story ? 'ok' : 'FAIL'}, layout ${flat ? 'ok' : 'FAIL'}, api [${api.join(', ')}], csp ${csp.length}, errors ${errors.length ? errors.join(' | ') : 0}`,
     )
     await ctx.close()
   }

@@ -2,7 +2,8 @@
 // desktop, in dark and light. Fails on page errors, CSP violations (the build-time meta CSP from
 // scripts/csp-hash.mjs), sideways page scroll, a panel wider than the screen, or any broken
 // behavior: first render, chart hover and keyboard readout, unit switch that survives a reload,
-// search with the URL updated, rain bars, the not-found message, and the table view.
+// search with the URL updated, rain bars, the not-found message, the table view, and the before and after
+// page reached from the footer link (its numbers, both screenshots, no sideways scroll).
 // Screenshots land in e2e/shots/ for review.
 import { createServer } from 'node:http'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -17,14 +18,17 @@ const NOW_C = `${MOCK.current.temp_c}°`
 const HOUR0_F = `${MOCK.hourly[0].temp_f}°`
 const SCORES = JSON.parse(await readFile(fileURLToPath(new URL('../src/lib/mock-scores.json', import.meta.url)), 'utf8'))
 const NWS_ALL_F = `${SCORES.by_source.nws.mae_f.toFixed(1)}°`
+const BA = JSON.parse(await readFile(fileURLToPath(new URL('../src/lib/before-after.json', import.meta.url)), 'utf8'))
+const FIRST_X = `${Math.round(BA.view.before.cold.ms / Math.max(BA.view.after.cold.ms, 1)).toLocaleString('en-US')}x`
 
 const root = fileURLToPath(new URL('../out/', import.meta.url))
 const shots = fileURLToPath(new URL('./shots/', import.meta.url))
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain' }
+const TYPES = { '.webp': 'image/webp', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain' }
 
 const server = createServer(async (req, res) => {
   let p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname))
   if (p.endsWith('/')) p += 'index.html'
+  else if (!extname(p)) p += '.html' // same rewrite as the CloudFront CleanUrls function
   try {
     const body = await readFile(join(root, p))
     res.writeHead(200, { 'content-type': TYPES[extname(p)] ?? 'application/octet-stream' })
@@ -157,6 +161,23 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
         const inside = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
         const modelCol = await page.locator('.table-panel thead th', { hasText: 'Our model' }).count()
         return rows === 48 && inside && modelCol === 1
+      })
+      await step('before-after', async () => {
+        await page.getByTestId('before-after-link').click()
+        await page.getByTestId('before-after').waitFor({ timeout: 5000 })
+        const tile = await page.getByTestId('tile-first').textContent()
+        await page.waitForFunction(() => [...document.images].every((i) => i.complete), null, { timeout: 5000 })
+        const ok = await page.evaluate(() => {
+          const imgs = [...document.querySelectorAll('.shots img')]
+          for (const i of imgs) i.loading = 'eager'
+          const flat = document.documentElement.scrollWidth <= window.innerWidth
+          const wide = [...document.querySelectorAll('.panel')].some((el) => el.getBoundingClientRect().right > window.innerWidth + 1)
+          return flat && !wide && imgs.length === 2
+        })
+        await page.evaluate(() => Promise.all([...document.querySelectorAll('.shots img')].map((i) => i.decode())))
+        const loaded = await page.evaluate(() => [...document.querySelectorAll('.shots img')].every((i) => i.naturalWidth === 1440))
+        await page.screenshot({ path: join(shots, `${engineName}-${device}-${scheme}-before-after.png`), fullPage: true })
+        return tile === FIRST_X && ok && loaded && new URL(page.url()).pathname === '/before-after'
       })
       const csp = await page.evaluate(() => window.__csp)
       const bad = Object.values(checks).some((v) => !v) || errors.length > 0 || csp.length > 0
