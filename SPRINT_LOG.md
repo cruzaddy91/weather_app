@@ -200,3 +200,19 @@ flowchart LR
   (E20), and added the ECR pull policy that a CloudFormation-created image function needs.
 - **Rollback.** Nothing is deployed until Addy runs the steps; then `deploy.sh app` with an
   earlier digest, or delete the stacks as the runbook describes.
+
+## S6c: Live on AWS (2026-12-09)
+
+- **Shipped.** Both stacks deployed to us-east-1: the image by digest, the app stack, the static
+  site, and a first pipeline run (12 of 12 stations, 24 upstream calls, 5.9 s). The hourly
+  schedule runs from there. The page gained a Forecast accuracy panel: NWS against our model by
+  hours ahead, mean absolute error in the chosen unit, and "Collecting" until 30 days are scored.
+- **Verified.** `deploy.sh smoke` checks the endpoints with curl, then drives the live page in
+  Chromium and WebKit on a phone and a desktop ([live.mjs](web/e2e/live.mjs)); all four pass with
+  no page errors or CSP violations. The mock E2E gate covers the panel in all 8 cases.
+- **Fixed on the way.** The first app stack failed on reserved concurrency against a new
+  account's floor of 10 (E21); reservation is now off by default, and scheduled runs still cannot
+  overlap. A rollback waiter that would never match was caught while running (E22). The first
+  live page loaded no forecast while curl said all was well (E23).
+- **Rollback.** `deploy.sh app` with an earlier digest, `deploy.sh site` from an earlier commit,
+  or `ScheduleState=DISABLED` to pause the pipeline.

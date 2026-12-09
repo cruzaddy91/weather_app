@@ -1,7 +1,7 @@
 # Weather Dashboard
 
 <p align="center">
-  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S6b-555555?style=flat-square" alt="Status" /></a>
+  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S6c-555555?style=flat-square" alt="Status" /></a>
   <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/target-gold-0369a1?style=flat-square" alt="Target tier" /></a>
 </p>
 
@@ -67,7 +67,7 @@
 - [x] S5d. Performance: vectorized features and bounded parallel fetch, benchmarked ([benchmarks](docs/BENCHMARKS.md))
 - [x] S6a. Cloud-ready locally: S3 lake, Lambda handlers, container image, `/v1/scores`
 - [x] S6b. AWS and security: CloudFormation, KMS, least-privilege IAM, deploy runbook ([DEPLOY.md](docs/DEPLOY.md))
-- [ ] S6c. Live on AWS with the scheduled pipeline
+- [x] S6c. Live on AWS with the scheduled pipeline and an accuracy panel, smoke tested in both engines
 - [ ] S7. Gold controls (CI, Dependabot, scanning, branch protection, release)
 - [ ] S8. Portfolio before and after page, with measured numbers
 
