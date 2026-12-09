@@ -6,7 +6,7 @@
 #
 # The base is pinned by digest so a rebuild is reproducible. AWS republishes it with OS patches;
 # refresh the digest deliberately (docker pull, docker image inspect) and rerun the gates.
-FROM public.ecr.aws/lambda/python:3.12@sha256:f87af9e03f13ef8dd0bfb29c4b24841029e59143db182e814172891718ef6516
+FROM public.ecr.aws/lambda/python:3.15@sha256:ac30df198bd08da0d1ce31149181003242c24b35c6b97cb079ebc6ae4d4c601f
 
 # Dependencies first, in their own layer: code edits do not reinstall them.
 COPY api/requirements.txt /tmp/req/api/requirements.txt
