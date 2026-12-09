@@ -1,7 +1,9 @@
 # Weather Dashboard
 
 <p align="center">
-  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S6c-555555?style=flat-square" alt="Status" /></a>
+  <a href="https://github.com/cruzaddy91/weather_app/actions/workflows/ci.yml"><img src="https://github.com/cruzaddy91/weather_app/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
+  <a href="https://github.com/cruzaddy91/weather_app/actions/workflows/codeql.yml"><img src="https://github.com/cruzaddy91/weather_app/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL" /></a>
+  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S7-555555?style=flat-square" alt="Status" /></a>
   <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/target-gold-0369a1?style=flat-square" alt="Target tier" /></a>
 </p>
 
