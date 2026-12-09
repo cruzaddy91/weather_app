@@ -1,5 +1,5 @@
 -r ../api/requirements.txt
-pyarrow==20.0.0
+pyarrow==26.0.1
 # S3 lake (S6). Newest releases at least two weeks old on 2026-12-09.
 boto3==1.44.11
 botocore==1.44.11
