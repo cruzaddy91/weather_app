@@ -22,6 +22,7 @@ from mangum import Mangum
 from . import log as applog
 from .forecast import Forecaster
 from .models import Weather
+from .scores import Scores
 from .service import CircuitOpen, LocationNotFound, UpstreamError, WeatherService
 
 SAFE_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")  # a caller's ID is echoed into logs, so keep it inert
@@ -34,6 +35,7 @@ async def lifespan(app: FastAPI):
     # One pooled client per process: connection reuse to weather.gov is a large share of latency.
     async with httpx.AsyncClient(timeout=httpx.Timeout(10.0), follow_redirects=True) as client:
         app.state.service = WeatherService(client, forecaster=Forecaster())
+        app.state.scores = Scores()
         yield
 
 
@@ -93,6 +95,25 @@ async def health_deep(response: Response) -> dict:
         "upstreams": svc.up.snapshot(),
         "cache_entries": len(svc.cache),
     }
+
+
+@app.get("/v1/scores")
+async def scores(response: Response) -> dict:
+    """NWS vs our model, paired MAE by lead and station, as the pipeline last published it."""
+    src = getattr(app.state, "scores", None)
+    if src is None or not src.configured:
+        raise HTTPException(status_code=404, detail="Scores are not configured here")
+    try:
+        board = src.get()
+    except Exception as e:  # the lake is down or unreadable: say so, do not 500 with a trace
+        logging.getLogger("weather.scores").warning(
+            "read failed", extra={"fields": {"error": type(e).__name__}}
+        )
+        raise HTTPException(status_code=503, detail="Scores unavailable, try again shortly") from e
+    if board is None:
+        raise HTTPException(status_code=404, detail="No scores yet: the pipeline has not published")
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return board
 
 
 @app.get("/v1/weather", response_model=Weather)

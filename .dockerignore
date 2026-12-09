@@ -1,0 +1,9 @@
+# The image copies only named paths; this keeps the build context small and secrets out of it.
+**
+!api/requirements.txt
+!api/weather_api/**
+!model/weather_model/**
+!model/artifacts/gbm.joblib
+!pipeline/requirements.txt
+!pipeline/weather_pipeline/**
+**/__pycache__

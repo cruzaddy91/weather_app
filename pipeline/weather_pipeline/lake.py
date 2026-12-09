@@ -1,48 +1,129 @@
 """The load side: a small data lake of partitioned Parquet files, plus checkpoints.
 
-    lake/
-      obs/station=BOI/date=2026-12-08.parquet          one row per station hour, upserted
-      forecasts/station=BOI/issued=2026-12-08T17.parquet  one file per station per run hour
-      state.json                                        checkpoints and cached station metadata
-      runs/2026-12-08T17.json                           what each run did, for debugging
-      scoreboard.json                                   forecast error by source and lead
+    obs/station=BOI/date=2026-12-08.parquet            one row per station hour, upserted
+    forecasts/station=BOI/issued=2026-12-08T17.parquet  one file per station per run hour
+    state.json                                          checkpoints and cached station metadata
+    score_state.json                                    running sums behind the scoreboard
+    runs/2026-12-08T17.json                             what each run did, for debugging
+    scoreboard.json                                     forecast error by source and lead
 
-Every write goes to a temporary file in the same folder and is then renamed over the target.
-A rename within one file system is atomic, so a crash mid-write leaves the old file, never half a
-file. Observations upsert on the hour (the later report wins), and a forecast file is keyed by its
-run hour, so rerunning the same hour rewrites the same rows: the pipeline is idempotent.
-Locally the root is a folder; in S6 the same layout lives in S3.
+The same layout lives in a local folder or in S3, chosen by the root: a path, or s3://bucket/prefix.
+Both stores write whole objects atomically. Locally that is a temp file in the same folder renamed
+over the target (a rename within one file system is atomic), so a crash leaves the old file, never
+half a file. In S3 a PUT is already atomic, and reads after it are strongly consistent.
+Observations upsert on the hour (the later report wins), and a forecast file is keyed by its run
+hour, so rerunning the same hour rewrites the same rows: the pipeline is idempotent.
 """
 
+import io
 import json
 import os
 import pathlib
 import tempfile
+from typing import Protocol
 
 import pandas as pd
 
 OBS_COLS = ["temp_f", "dew_f", "wind_mph", "alti_in", "filled"]
 
 
-def _atomic_write(path: pathlib.Path, write) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    os.close(fd)
-    try:
-        write(tmp)
-        os.replace(tmp, path)
-    except BaseException:
-        pathlib.Path(tmp).unlink(missing_ok=True)
-        raise
+def _no_obs() -> pd.DataFrame:
+    """An empty observation frame that still has a UTC time index, so time comparisons work on it."""
+    return pd.DataFrame(columns=OBS_COLS, index=pd.DatetimeIndex([], tz="UTC", name="valid"))
 
 
-class Lake:
+class Store(Protocol):
+    def read(self, key: str) -> bytes | None: ...
+    def write(self, key: str, data: bytes) -> None: ...
+    def list(self, prefix: str) -> list[str]: ...
+
+
+class LocalStore:
     def __init__(self, root: str | os.PathLike):
         self.root = pathlib.Path(root)
 
+    def read(self, key: str) -> bytes | None:
+        path = self.root / key
+        return path.read_bytes() if path.exists() else None
+
+    def write(self, key: str, data: bytes) -> None:
+        path = self.root / key
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+            os.replace(tmp, path)
+        except BaseException:
+            pathlib.Path(tmp).unlink(missing_ok=True)
+            raise
+
+    def list(self, prefix: str) -> list[str]:
+        base = self.root / prefix
+        if not base.exists():
+            return []
+        return sorted(
+            str(p.relative_to(self.root)) for p in base.rglob("*") if p.is_file() and not p.name.startswith(".")
+        )
+
+
+class S3Store:
+    """Objects under s3://bucket/prefix. Encryption is the bucket's default (SSE-KMS in S6)."""
+
+    def __init__(self, uri: str, client=None):
+        bucket, _, prefix = uri.removeprefix("s3://").partition("/")
+        self.bucket, self.prefix = bucket, prefix.strip("/")
+        if client is None:
+            import boto3  # imported here so local runs and the API do not need it
+
+            client = boto3.client("s3")
+        self.s3 = client
+
+    def _key(self, key: str) -> str:
+        return f"{self.prefix}/{key}" if self.prefix else key
+
+    def read(self, key: str) -> bytes | None:
+        try:
+            return self.s3.get_object(Bucket=self.bucket, Key=self._key(key))["Body"].read()
+        except self.s3.exceptions.NoSuchKey:
+            return None
+
+    def write(self, key: str, data: bytes) -> None:
+        self.s3.put_object(Bucket=self.bucket, Key=self._key(key), Body=data)
+
+    def list(self, prefix: str) -> list[str]:
+        cut = len(self._key(""))
+        keys = []
+        for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=self._key(prefix)):
+            keys += [o["Key"][cut:] for o in page.get("Contents", [])]
+        return sorted(keys)
+
+
+def store_for(root: str | os.PathLike) -> Store:
+    return S3Store(str(root)) if str(root).startswith("s3://") else LocalStore(root)
+
+
+def _parquet(frame: pd.DataFrame) -> bytes:
+    buf = io.BytesIO()
+    frame.to_parquet(buf)
+    return buf.getvalue()
+
+
+def _part(key: str, name: str) -> str:
+    """The value of a name=value path segment: _part('obs/station=BOI/x', 'station') == 'BOI'."""
+    seg = next(s for s in key.split("/") if s.startswith(f"{name}="))
+    return seg.split("=", 1)[1].removesuffix(".parquet")
+
+
+class Lake:
+    def __init__(self, root: str | os.PathLike, store: Store | None = None):
+        self.root = str(root)
+        self.store = store or store_for(root)
+
     # --- observations ---------------------------------------------------------------------------
-    def _obs_path(self, station: str, day: str) -> pathlib.Path:
-        return self.root / "obs" / f"station={station}" / f"date={day}.parquet"
+    @staticmethod
+    def _obs_key(station: str, day: str) -> str:
+        return f"obs/station={station}/date={day}.parquet"
 
     def upsert_obs(self, station: str, frame: pd.DataFrame) -> int:
         """Merge hourly rows into their date partitions. Returns rows written (new or changed)."""
@@ -54,56 +135,67 @@ class Lake:
         frame.index.name = "valid"
         written = 0
         for day, part in frame.groupby(frame.index.strftime("%Y-%m-%d")):
-            path = self._obs_path(station, day)
-            if path.exists():
-                old = pd.read_parquet(path)
+            key = self._obs_key(station, day)
+            raw = self.store.read(key)
+            if raw is not None:
+                old = pd.read_parquet(io.BytesIO(raw))
                 # A row counts as written when it is new or any value changed (NaN equals NaN here).
                 aligned = old.reindex(part.index)
                 same = ((aligned == part) | (aligned.isna() & part.isna())).all(axis=1)
-                written += int((~same).sum())
+                changed = int((~same).sum())
+                if not changed:
+                    continue  # nothing new: skip the write (cheaper, and S3 versions stay meaningful)
+                written += changed
                 merged = pd.concat([old, part])
                 merged = merged[~merged.index.duplicated(keep="last")].sort_index()
             else:
                 merged = part.sort_index()
                 written += len(part)
-            _atomic_write(path, lambda tmp, m=merged: m.to_parquet(tmp))
+            self.store.write(key, _parquet(merged))
         return written
 
     def read_obs(self, station: str, since: pd.Timestamp) -> pd.DataFrame:
-        folder = self.root / "obs" / f"station={station}"
-        days = sorted(folder.glob("date=*.parquet")) if folder.exists() else []
-        keep = [p for p in days if p.stem.split("=")[1] >= since.strftime("%Y-%m-%d")]
+        keys = self.store.list(f"obs/station={station}/")
+        keep = [k for k in keys if _part(k, "date") >= since.strftime("%Y-%m-%d")]
         if not keep:
-            return pd.DataFrame(columns=OBS_COLS)
-        df = pd.concat([pd.read_parquet(p) for p in keep]).sort_index()
+            return _no_obs()
+        df = pd.concat([pd.read_parquet(io.BytesIO(self.store.read(k))) for k in keep]).sort_index()
         df = df[df.index >= since]
+        if df.empty:  # e.g. asked from a future hour on the first run: nothing yet, not an error
+            return _no_obs()
         full = pd.date_range(df.index.min(), df.index.max(), freq="h", tz="UTC")
         return df.reindex(full)
 
     # --- forecasts --------------------------------------------------------------------------------
     def write_forecasts(self, station: str, issued: pd.Timestamp, frame: pd.DataFrame) -> None:
-        path = self.root / "forecasts" / f"station={station}" / f"issued={issued:%Y-%m-%dT%H}.parquet"
         out = frame.reset_index(drop=True)
         out.attrs = {}
-        _atomic_write(path, lambda tmp: out.to_parquet(tmp))
+        self.store.write(f"forecasts/station={station}/issued={issued:%Y-%m-%dT%H}.parquet", _parquet(out))
+
+    def forecast_keys(self, station: str) -> list[str]:
+        return [k for k in self.store.list(f"forecasts/station={station}/") if k.endswith(".parquet")]
+
+    def stations(self, table: str) -> list[str]:
+        return sorted({_part(k, "station") for k in self.store.list(f"{table}/") if "station=" in k})
+
+    def read_parquet(self, key: str) -> pd.DataFrame:
+        return pd.read_parquet(io.BytesIO(self.store.read(key)))
 
     def read_table(self, table: str) -> pd.DataFrame:
-        files = sorted((self.root / table).glob("station=*/*.parquet"))
-        if not files:
+        keys = [k for k in self.store.list(f"{table}/") if k.endswith(".parquet")]
+        if not keys:
             return pd.DataFrame()
         parts = []
-        for p in files:
-            df = pd.read_parquet(p)
-            df["station"] = p.parent.name.split("=")[1]
+        for k in keys:
+            df = self.read_parquet(k)
+            df["station"] = _part(k, "station")
             parts.append(df)
         return pd.concat(parts)
 
     # --- small JSON documents ---------------------------------------------------------------------
     def read_json(self, name: str, default=None):
-        path = self.root / name
-        return json.loads(path.read_text()) if path.exists() else default
+        raw = self.store.read(name)
+        return json.loads(raw) if raw is not None else default
 
     def write_json(self, name: str, data) -> None:
-        _atomic_write(
-            self.root / name, lambda tmp: pathlib.Path(tmp).write_text(json.dumps(data, indent=2, default=str) + "\n")
-        )
+        self.store.write(name, (json.dumps(data, indent=2, default=str) + "\n").encode())

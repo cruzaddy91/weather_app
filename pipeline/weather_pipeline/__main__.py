@@ -10,15 +10,13 @@ Locally the lake is pipeline/lake (not committed). S6 runs the same code on a sc
 """
 
 import argparse
-import asyncio
 import json
 import pathlib
 
-import httpx
 import pandas as pd
 from weather_api import log as applog
 
-from . import etl, score
+from . import etl, job, score
 from .lake import Lake
 
 DEFAULT_LAKE = pathlib.Path(__file__).resolve().parents[1] / "lake"
@@ -36,23 +34,7 @@ def main() -> None:
     applog.setup(a.log_level)
     lake = Lake(a.lake)
     if a.command == "run":
-
-        async def go():
-            async with httpx.AsyncClient(follow_redirects=True) as client:  # timeouts are set per call
-                return await etl.run(lake, client, pd.Timestamp.now(tz="UTC"), a.stations.split(","), a.workers)
-
-        report = asyncio.run(go())
-        _, work = score.update(lake, pd.Timestamp.now(tz="UTC"))
-        bad = {k: v["error"] for k, v in report["stations"].items() if not v["ok"]}
-        print(
-            json.dumps(
-                {k: report[k] for k in ("run_hour", "ok", "upstream_calls", "rate_limit_wait_s", "wall_s")}
-                | {"retries": sum(h["retries"] for h in report["upstream"].values())}
-                | {"scored": work}
-                | {"failed": bad},
-                indent=2,
-            )
-        )
+        print(json.dumps(job.run_once(lake, a.stations.split(","), a.workers), indent=2))
     else:
         fn = score.rebuild if a.rebuild else score.update
         board, work = fn(lake, pd.Timestamp.now(tz="UTC"))

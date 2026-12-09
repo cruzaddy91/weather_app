@@ -162,3 +162,22 @@ flowchart LR
   serving 16x, the scoreboard 10x at 14 days of history and growing. The worker sweep shows the
   cold run pinned at the token-bucket floor (15.05 s against 14.8 s) at every worker count.
 - **Rollback.** `git revert` the S5d commit; outputs are unchanged, so the model file stays valid.
+
+## S6a: Cloud-ready, locally (2026-12-09)
+
+- **Did.** The lake now sits on a store interface with two backends: a local folder (temp file
+  plus atomic rename) and S3 (a PUT is atomic, reads after it are strongly consistent), chosen by
+  the root (`s3://bucket/prefix` or a path). An observation partition that did not change is no
+  longer rewritten. `weather_pipeline.job` holds the run-then-score job for the CLI and the Lambda
+  handler. The API gained `GET /v1/scores`, which reads only `scoreboard.json` (5-minute cache).
+  One arm64 container image ([deploy/Dockerfile](deploy/Dockerfile)) carries the API, the model,
+  and the pipeline, with the AWS base image pinned by digest and `OMP_NUM_THREADS=1` (24-row
+  predictions gain nothing from a thread pool). boto3 1.44.11 and moto 5.2.6 are pinned, both at
+  least two weeks old.
+- **Verified.** 4 S3 tests on moto: the same pipeline on S3 and on disk gives equal tables, state,
+  and scores, and a rerun changes no S3 object. 3 scores tests, including S3 and an unreadable
+  bucket (503). `make image-smoke` runs the built image under the Lambda runtime interface
+  emulator. On the third run, the API answered with the model line (1.9 s cold), the request ID
+  came through, deep health was green, and the pipeline completed a live 12-station run (84 calls,
+  15.3 s). The first two runs found E18.
+- **Rollback.** `git revert` the S6a commit; nothing is deployed yet.

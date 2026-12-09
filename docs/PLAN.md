@@ -65,7 +65,9 @@ Each step is one deliverable, one check that proves it, and one local commit. Ne
 | S5b | Ingestion pipeline (ETL), local first: scheduled extract, transform, load, and NWS scoring | idempotent rerun test, scoreboard numbers |
 | S5c | Connections layer: one upstream client, retries with backoff and jitter, circuit breaker, structured logs, deep health | fault-injection tests |
 | S5d | Performance: vectorized features, bounded parallel fetch, measured before and after | benchmark report |
-| S6 | AWS and security: CloudFormation for S3, CloudFront, API Gateway, container Lambda, EventBridge Scheduler | live smoke test in both engines |
+| S6a | Cloud-ready locally: lake on a folder or S3, Lambda handlers, one arm64 container image, `/v1/scores` | S3 lake tests (moto), image smoke under the Lambda emulator |
+| S6b | AWS and security: CloudFormation for ECR, KMS, S3 lake, Lambda, API Gateway, EventBridge Scheduler, CloudFront; least-privilege IAM; deploy runbook | cfn-lint, Addy deploys |
+| S6c | Live on AWS: scheduled pipeline, scores in the UI | live smoke test in both engines |
 | S7 | Gold controls: CI, Dependabot, secret scan, CodeQL, branch protection, `v1.0.0` release | green CI on `main` |
 | S8 | Portfolio before and after page: the 2025 build next to the rebuild, with measured numbers | site smoke tests |
 

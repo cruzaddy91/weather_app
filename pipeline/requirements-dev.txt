@@ -1,0 +1,12 @@
+-r requirements.txt
+# Tests only: an in-process fake of S3, so the S3 lake is tested offline.
+moto==5.2.6
+responses==0.26.3
+Werkzeug==3.1.9
+xmltodict==1.1.1
+cryptography==51.0.1
+cffi==2.1.1
+pycparser==3.12
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+requests==2.32.3

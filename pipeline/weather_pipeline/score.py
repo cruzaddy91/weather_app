@@ -117,18 +117,17 @@ def update(lake: Lake, now: pd.Timestamp) -> tuple[dict, dict]:
     through = now.floor("h") - SETTLE
     state = lake.read_json(STATE) or _empty()
     work = {"forecast_files_read": 0, "pairs_added": 0}
-    for folder in sorted((lake.root / "forecasts").glob("station=*")):
-        st = folder.name.split("=")[1]
+    for st in lake.stations("forecasts"):
         wm = pd.Timestamp(state["watermark"][st]) if st in state["watermark"] else None
         if wm is not None and wm >= through:
             continue
         # Partition pruning: a file issued at hour I holds targets I+1 .. I+24, so only files
         # issued after wm - 24 h can hold a target after wm. The file name carries I.
         oldest = (wm - timedelta(hours=24)).strftime("%Y-%m-%dT%H") if wm is not None else ""
-        files = [p for p in sorted(folder.glob("issued=*.parquet")) if p.stem.split("=")[1] > oldest]
+        files = [k for k in lake.forecast_keys(st) if k.rsplit("issued=", 1)[1].removesuffix(".parquet") > oldest]
         if not files:
             continue
-        fc = pd.concat([pd.read_parquet(p) for p in files], ignore_index=True)
+        fc = pd.concat([lake.read_parquet(k) for k in files], ignore_index=True)
         work["forecast_files_read"] += len(files)
         fc["station"] = st
         lo = wm if wm is not None else fc["target_time"].min() - timedelta(hours=1)

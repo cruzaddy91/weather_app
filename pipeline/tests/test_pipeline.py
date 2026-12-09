@@ -243,3 +243,15 @@ def test_a_transient_failure_is_retried_inside_the_run(tmp_path):
     rep = asyncio.run(inner())
     assert rep["ok"] == 1 and rep["upstream"]["api.weather.gov"]["retries"] == 1
     assert rep["upstream"]["api.weather.gov"]["breaker"] == "closed"
+
+
+def test_scoring_right_after_the_first_ever_run_is_empty_not_an_error(tmp_path, nws):
+    # Live, the newest observation is usually an hour or more behind the run, so the first
+    # forecast hour is past every stored observation. The recording ends at 17:00; run at 20:00.
+    lake = Lake(tmp_path)
+    later = NOW + pd.Timedelta(hours=3)
+    go(lake, nws, now=later)
+    board, work = score.update(lake, later)
+    assert board["pairs"] == 0 and work["pairs_added"] == 0 and board["status"] == "collecting"
+    empty = lake.read_obs("BOI", later + pd.Timedelta(days=1))
+    assert empty.empty and isinstance(empty.index, pd.DatetimeIndex) and str(empty.index.tz) == "UTC"

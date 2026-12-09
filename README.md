@@ -1,7 +1,7 @@
 # Weather Dashboard
 
 <p align="center">
-  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S5d-555555?style=flat-square" alt="Status" /></a>
+  <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/status-rebuild%20S6a-555555?style=flat-square" alt="Status" /></a>
   <a href="./docs/PLAN.md"><img src="https://img.shields.io/badge/target-gold-0369a1?style=flat-square" alt="Target tier" /></a>
 </p>
 
@@ -65,7 +65,9 @@
 - [x] S5b. Ingestion pipeline (ETL) with scheduling and NWS scoring
 - [x] S5c. Connections layer: retries, circuit breaker, structured logs, deep health ([ADR 0002](docs/decisions/0002-connections-layer.md))
 - [x] S5d. Performance: vectorized features and bounded parallel fetch, benchmarked ([benchmarks](docs/BENCHMARKS.md))
-- [ ] S6. AWS hosting and transfer security, declared in CloudFormation
+- [x] S6a. Cloud-ready locally: S3 lake, Lambda handlers, container image, `/v1/scores`
+- [ ] S6b. AWS and security: CloudFormation, KMS, least-privilege IAM, deploy runbook
+- [ ] S6c. Live on AWS with the scheduled pipeline
 - [ ] S7. Gold controls (CI, Dependabot, scanning, branch protection, release)
 - [ ] S8. Portfolio before and after page, with measured numbers
 

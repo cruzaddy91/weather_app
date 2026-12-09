@@ -7,7 +7,7 @@ mangum==0.19.0
 # that trained it.
 numpy==2.2.6
 pandas==2.2.3
-python-dateutil==4.0.0
+python-dateutil==2.9.0.post0  # botocore (S6) requires <3; pandas accepts 2.9
 pytz==2025.2
 tzdata==2026.6
 scikit-learn==1.9.1

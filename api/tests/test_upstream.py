@@ -264,3 +264,46 @@ def test_deep_health_is_503_when_weather_gov_is_down(api, upstream):
     upstream.overrides["probe"] = (503, {})
     r = api.get("/v1/health/deep")
     assert r.status_code == 503 and not r.json()["ok"] and "503" in r.json()["probe"]["error"]
+
+
+# --- /v1/scores -----------------------------------------------------------------------------------
+
+
+def test_scores_read_the_published_board_and_cache_it(api, tmp_path):
+    from weather_api.scores import Scores
+
+    clock = Clock()
+    (tmp_path / "scoreboard.json").write_text(json.dumps({"pairs": 3, "status": "collecting"}))
+    app.state.scores = Scores(str(tmp_path), clock=clock)
+    r = api.get("/v1/scores")
+    assert r.status_code == 200 and r.json()["pairs"] == 3 and "max-age=300" in r.headers["Cache-Control"]
+    (tmp_path / "scoreboard.json").write_text(json.dumps({"pairs": 9}))
+    assert api.get("/v1/scores").json()["pairs"] == 3  # cached
+    clock.t = 301
+    assert api.get("/v1/scores").json()["pairs"] == 9
+
+
+def test_scores_404_when_unconfigured_or_unpublished(api, tmp_path):
+    from weather_api.scores import Scores
+
+    app.state.scores = Scores("")
+    assert api.get("/v1/scores").status_code == 404
+    app.state.scores = Scores(str(tmp_path))
+    assert "not published" in api.get("/v1/scores").json()["detail"]
+
+
+def test_scores_from_s3(api, monkeypatch):
+    boto3 = pytest.importorskip("boto3")
+    moto = pytest.importorskip("moto")
+    from weather_api.scores import Scores
+
+    for k in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
+        monkeypatch.setenv(k, "test")  # moto's fake credentials; never real ones
+    with moto.mock_aws():
+        s3 = boto3.client("s3", region_name="us-east-1")
+        s3.create_bucket(Bucket="lake")
+        s3.put_object(Bucket="lake", Key="lake/scoreboard.json", Body=b'{"pairs": 5}')
+        app.state.scores = Scores("s3://lake/lake", client=s3)
+        assert api.get("/v1/scores").json() == {"pairs": 5}
+        app.state.scores = Scores("s3://missing-bucket/lake", client=s3)
+        assert api.get("/v1/scores").status_code == 503

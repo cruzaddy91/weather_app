@@ -1,7 +1,7 @@
 # Portable Makefile. Bash (not zsh) so it runs on Linux CI and macOS alike.
 SHELL := /bin/bash
 
-.PHONY: help venv legacy legacy-check api-dev test-py lint-py fixtures model-install model-data model-select test-model lint-model mock pipeline-install pipeline-run pipeline-score test-pipeline lint-pipeline bench web-install dev dev-live lint-web typecheck test-web build e2e verify clean
+.PHONY: help venv legacy legacy-check api-dev test-py lint-py fixtures model-install model-data model-select test-model lint-model mock pipeline-install pipeline-run pipeline-score test-pipeline lint-pipeline bench image image-smoke web-install dev dev-live lint-web typecheck test-web build e2e verify clean
 
 # The repo's pinned Python (.python-version), never whichever virtual environment the shell has
 # active. Falls back to python3.12, then python3, on machines without pyenv, such as Linux CI.
@@ -25,6 +25,8 @@ help:
 	@echo "make pipeline-score -- NWS vs our model, paired MAE by lead and station, from the lake"
 	@echo "make test-pipeline  -- pipeline tests offline: scheduler, idempotence, failure isolation"
 	@echo "make bench          -- before and after timings into docs/BENCHMARKS.md (about 3 minutes)"
+	@echo "make image        -- the Lambda container image (arm64), one image for the API and the pipeline"
+	@echo "make image-smoke  -- run the image under the Lambda emulator; live calls to weather.gov"
 	@echo "make web-install   -- install the front end's locked dependencies (npm ci)"
 	@echo "make dev           -- front end at http://localhost:3000 on mock data"
 	@echo "make dev-live      -- API on :8000 plus the front end on :3000, real weather"
@@ -81,7 +83,7 @@ lint-model: $(VPY)
 	cd model && ../$(VENV)/bin/ruff check . && ../$(VENV)/bin/ruff format --check .
 
 pipeline-install: model-install
-	$(VPY) -m pip install -q -r pipeline/requirements.txt
+	$(VPY) -m pip install -q -r pipeline/requirements-dev.txt
 
 pipeline-run: pipeline-install
 	cd pipeline && PYTHONPATH=.:../api:../model ../$(VPY) -m weather_pipeline run
@@ -97,6 +99,12 @@ lint-pipeline: $(VPY)
 
 bench: pipeline-install
 	$(VPY) tools/bench.py
+
+image:
+	docker build --platform linux/arm64 -f deploy/Dockerfile -t weather-app:local .
+
+image-smoke: image
+	$(VPY) tools/image_smoke.py
 
 mock: $(VPY)
 	$(VPY) tools/export_mock.py
