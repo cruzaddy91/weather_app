@@ -3,6 +3,15 @@
 Versions follow [Semantic Versioning](https://semver.org). The 2025 course build is kept unchanged
 in `legacy/` for comparison and is not versioned here.
 
+## 1.1.1 (2026-12-10)
+
+- **Dependencies.** FastAPI 0.165.0, Pydantic 2.14.4, Mangum 0.22.0, uvicorn 0.54.0, ruff 0.17.6,
+  Playwright 1.65.1, typescript-eslint 8.74.0, Vitest 5.1.2. Gated with `make verify` and
+  `make image-smoke`.
+- **Dependabot.** Minor and patch updates are grouped; major updates arrive one per PR. Packages
+  shared with the frozen 2025 build, the model's training stack, and the Lambda image's Python are
+  held, each with its reason in `.github/dependabot.yml` (E26).
+
 ## 1.1.0 (2026-12-09)
 
 - **Before and after page** at `/before-after`, linked from the forecast footer: the 2025 course

@@ -70,7 +70,7 @@ fixtures:
 	$(PYTHON) tools/record_fixtures.py
 
 model-install: $(VPY)
-	$(VPY) -m pip install -q -r model/requirements.txt
+	$(VPY) -m pip install -q -r legacy/requirements.txt -r model/requirements.txt
 
 model-data: model-install
 	cd model && ../$(VPY) -m weather_model.data
