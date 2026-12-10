@@ -1,0 +1,93 @@
+{
+  "meta": {
+    "date": "2026-12-09",
+    "query": "Salt Lake City, UT",
+    "runs": 3,
+    "statistic": "median",
+    "machine": "arm64 Darwin",
+    "python": "3.12.11",
+    "load": 2.51
+  },
+  "view": {
+    "before": {
+      "cold": {
+        "calls": 6,
+        "wire_kb": 24.1,
+        "parsed_kb": 223.4,
+        "ms": 3448,
+        "hosts": {
+          "forecast.weather.gov": 3,
+          "nominatim.openstreetmap.org": 3
+        }
+      },
+      "warm": {
+        "calls": 6,
+        "wire_kb": 24.1,
+        "parsed_kb": 223.4,
+        "ms": 3201,
+        "hosts": {
+          "forecast.weather.gov": 3,
+          "nominatim.openstreetmap.org": 3
+        }
+      }
+    },
+    "after": {
+      "cold": {
+        "calls": 9,
+        "wire_kb": 86.6,
+        "parsed_kb": 3525.9,
+        "ms": 840,
+        "hosts": {
+          "api.weather.gov": 8,
+          "nominatim.openstreetmap.org": 1
+        }
+      },
+      "warm": {
+        "calls": 0,
+        "wire_kb": 0.0,
+        "parsed_kb": 0.0,
+        "ms": 1,
+        "hosts": {}
+      }
+    }
+  },
+  "shape": {
+    "before": {
+      "files": 2,
+      "lines": 1676
+    },
+    "after": {
+      "files": 35,
+      "lines": 3238
+    },
+    "tests": {
+      "python": 85,
+      "web_unit": 12,
+      "browser_cases": 8
+    }
+  },
+  "features": {
+    "training": {
+      "rows": 381499,
+      "before_s": 0.35671991715207696,
+      "after_s": 0.07063341699540615
+    },
+    "serving": {
+      "rows": 24,
+      "before_s": 0.032503957860171795,
+      "after_s": 0.0020231669768691063
+    },
+    "same_hour_mean": {
+      "n": 95688,
+      "before_s": 0.008431000169366598,
+      "after_s": 0.0009462502785027027
+    }
+  },
+  "scoring": {
+    "history_days": 14,
+    "forecast_files": 1008,
+    "full_s": 0.8596637090668082,
+    "update_s": 0.08549491688609123,
+    "update_files_read": 84
+  }
+}

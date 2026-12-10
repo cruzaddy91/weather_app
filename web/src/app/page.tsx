@@ -101,7 +101,7 @@ export default function Page() {
         !error && <p className="loading muted">Loading the forecast</p>
       )}
       <footer className="foot muted">
-        <span>{wx?.source ?? 'National Weather Service (api.weather.gov)'}</span>
+        <span>{wx?.source ?? 'National Weather Service (api.weather.gov)'} · <a href="/before-after" data-testid="before-after-link">How this was rebuilt</a></span>
         {wx && <span>Grid {wx.location.grid} · {wx.location.lat.toFixed(2)}, {wx.location.lon.toFixed(2)}{wx.cached ? ' · served from cache' : ''}</span>}
       </footer>
     </main>

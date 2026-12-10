@@ -3,6 +3,15 @@
 Versions follow [Semantic Versioning](https://semver.org). The 2025 course build is kept unchanged
 in `legacy/` for comparison and is not versioned here.
 
+## 1.1.0 (2026-12-09)
+
+- **Before and after page** at `/before-after`, linked from the forecast footer: the 2025 course
+  build next to the rebuild, with every number imported from `make before-after`, which measures
+  both builds the same way. One view of the 2025 default location: server time 3,448 ms to
+  840 ms on the first view and 3,201 ms to 1 ms on the next; 6 upstream calls on
+  every 2025 view against 0 on a repeat rebuild view.
+- The live smoke test and the E2E gate cover the new page in Chromium and WebKit.
+
 ## 1.0.0 (2026-12-09)
 
 The rebuild of the DATA 360 spring 2025 Streamlit final, live on AWS.

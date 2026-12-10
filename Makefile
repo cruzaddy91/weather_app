@@ -1,7 +1,7 @@
 # Portable Makefile. Bash (not zsh) so it runs on Linux CI and macOS alike.
 SHELL := /bin/bash
 
-.PHONY: help venv legacy legacy-check api-dev test-py lint-py fixtures model-install model-data model-select test-model lint-model mock pipeline-install pipeline-run pipeline-score test-pipeline lint-pipeline bench image image-smoke lint-deploy web-install dev dev-live lint-web typecheck test-web build e2e verify clean
+.PHONY: help venv legacy legacy-check api-dev test-py lint-py fixtures model-install model-data model-select test-model lint-model mock pipeline-install pipeline-run pipeline-score test-pipeline lint-pipeline bench before-after image image-smoke lint-deploy web-install dev dev-live lint-web typecheck test-web build e2e verify clean
 
 # The repo's pinned Python (.python-version), never whichever virtual environment the shell has
 # active. Falls back to python3.12, then python3, on machines without pyenv, such as Linux CI.
@@ -25,6 +25,7 @@ help:
 	@echo "make pipeline-score -- NWS vs our model, paired MAE by lead and station, from the lake"
 	@echo "make test-pipeline  -- pipeline tests offline: scheduler, idempotence, failure isolation"
 	@echo "make bench          -- before and after timings into docs/BENCHMARKS.md (about 3 minutes)"
+	@echo "make before-after   -- measure the 2025 build against the rebuild, live (about 2 minutes)"
 	@echo "make image        -- the Lambda container image (arm64), one image for the API and the pipeline"
 	@echo "make image-smoke  -- run the image under the Lambda emulator; live calls to weather.gov"
 	@echo "make lint-deploy    -- cfn-lint both CloudFormation templates; deploy steps are in docs/DEPLOY.md"
@@ -103,6 +104,9 @@ bench: pipeline-install
 
 image:
 	docker build --platform linux/arm64 -f deploy/Dockerfile -t weather-app:local .
+
+before-after: model-install
+	$(VPY) tools/before_after.py
 
 image-smoke: image
 	$(VPY) tools/image_smoke.py

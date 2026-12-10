@@ -71,7 +71,7 @@
 - [x] S6b. AWS and security: CloudFormation, KMS, least-privilege IAM, deploy runbook ([DEPLOY.md](docs/DEPLOY.md))
 - [x] S6c. Live on AWS with the scheduled pipeline and an accuracy panel, smoke tested in both engines
 - [x] S7. Gold controls: CI, CodeQL, Dependabot, secret scanning, protected `main`, [v1.0.0](https://github.com/cruzaddy91/weather_app/releases/tag/v1.0.0)
-- [ ] S8. Portfolio before and after page, with measured numbers
+- [x] S8. Before and after page, every number measured on both builds ([live](https://daoh38hb1t8eu.cloudfront.net/before-after), [numbers](docs/BEFORE_AFTER.md))
 
 ---
 
@@ -118,6 +118,7 @@ flowchart LR
 - [Rebuild plan](docs/PLAN.md)
 - [Debugging runbook](docs/DEBUGGING.md)
 - [Benchmarks](docs/BENCHMARKS.md)
+- [Before and after, measured](docs/BEFORE_AFTER.md)
 - [Deploying to AWS](docs/DEPLOY.md)
 - [weather.gov API](https://www.weather.gov/documentation/services-web-api)
 - [OpenStreetMap Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/)
