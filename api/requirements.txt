@@ -1,7 +1,7 @@
 # Runtime, the Lambda bundle installs exactly these.
 fastapi==0.165.0
 pydantic==2.14.4
-httpx==0.28.1
+httpx==0.29.0
 mangum==0.22.0
 # Model serving (S5). Same pins as model/requirements.txt, so the artifact loads with the versions
 # that trained it.
