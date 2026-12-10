@@ -1,6 +1,11 @@
-# Weekly, grouped update PRs. The 14-day cooldown matches the repo rule that a pinned version must
-# be at least two weeks old: brand-new releases (and most hijacked ones) are pulled within days.
-# legacy/ is the frozen 2025 course build and is deliberately left out.
+# Weekly update PRs. The 14-day cooldown matches the repo rule that a pinned version must be at
+# least two weeks old: brand-new releases (and most hijacked ones) are pulled within days.
+#
+# Minor and patch updates arrive grouped, one PR per ecosystem. Major updates arrive one per PR,
+# so a breaking change never sinks the safe ones with it (E26).
+#
+# legacy/ is the frozen 2025 course build and is deliberately left out. The packages ignored below
+# are held on purpose; each comment says what moving it takes.
 version: 2
 updates:
   - package-ecosystem: pip
@@ -8,17 +13,45 @@ updates:
     schedule: {interval: weekly, day: monday}
     cooldown: {default-days: 14}
     groups:
-      python: {patterns: ['*']}
+      python: {patterns: ['*'], update-types: [minor, patch]}
+    ignore:
+      # Shared with legacy/requirements.txt in one virtualenv, and the deployed 2025 app installs
+      # legacy's pins. Moving them means a deliberate sprint that keeps both builds working.
+      - dependency-name: numpy
+      - dependency-name: pandas
+      - dependency-name: pyarrow
+      - dependency-name: pytz
+      - dependency-name: requests
+      # The saved model was trained with these; a bump means retraining and re-scoring (ADR 0001).
+      - dependency-name: scikit-learn
+      - dependency-name: scipy
+      - dependency-name: joblib
+      - dependency-name: threadpoolctl
+      # botocore requires python-dateutil below 3.
+      - dependency-name: python-dateutil
+        update-types: [version-update:semver-major]
   - package-ecosystem: npm
     directory: /web
     schedule: {interval: weekly, day: monday}
     cooldown: {default-days: 14}
     groups:
-      web: {patterns: ['*']}
+      web: {patterns: ['*'], update-types: [minor, patch]}
+    ignore:
+      # typescript-eslint supports TypeScript below 6.1; move both together when it catches up.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      # Types track the Node version in web/.nvmrc (22), not the newest Node.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
   - package-ecosystem: docker
     directory: /deploy
     schedule: {interval: weekly, day: monday}
     cooldown: {default-days: 14}
+    ignore:
+      # The image's Python must match .python-version and CI (3.12). Digest refreshes still come
+      # through; a Python upgrade is a deliberate change across all three.
+      - dependency-name: public.ecr.aws/lambda/python
+        update-types: [version-update:semver-major, version-update:semver-minor]
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly, day: monday}

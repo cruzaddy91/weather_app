@@ -1,4 +1,5 @@
--r ../legacy/requirements.txt
+# The 2025 pins (numpy, pandas) come from legacy/requirements.txt, which make model-install adds.
+# Not included with -r: Dependabot follows -r and would rewrite the frozen 2025 build.
 scikit-learn==1.9.1
 scipy==1.18.1
 joblib==1.6.0
