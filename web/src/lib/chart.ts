@@ -59,6 +59,22 @@ export function linePath(values: (number | null)[], x: (i: number) => number, y:
   return d
 }
 
+// Center x for a label `w` wide that wants to sit at `cx`, kept inside [lo, hi] and clear of the
+// taken spans (other labels on the same row). It slides to the nearer free side of a span it
+// would overlap, so a direct label never prints on top of a day name.
+export function dodge(cx: number, w: number, taken: [number, number][], lo: number, hi: number, gap = 4): number {
+  const fit = (c: number) => Math.max(lo + w / 2, Math.min(hi - w / 2, c))
+  const clear = (c: number) => taken.every(([a, b]) => c + w / 2 + gap <= a || c - w / 2 - gap >= b)
+  const c = fit(cx)
+  if (clear(c)) return c
+  const options = taken
+    .flatMap(([a, b]) => [a - gap - w / 2, b + gap + w / 2])
+    .map(fit)
+    .filter(clear)
+    .sort((p, q) => Math.abs(p - cx) - Math.abs(q - cx))
+  return options[0] ?? c
+}
+
 // Nearest hour index to a pointer x, clamped to the data.
 export function nearestIndex(px: number, n: number, box: Box): number {
   const w = slotWidth(n, box)

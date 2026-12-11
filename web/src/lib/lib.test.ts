@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { linePath, linear, nearestIndex, niceDomain, slotX, tickStep, ticks, type Box } from './chart'
+import { dodge, linePath, linear, nearestIndex, niceDomain, slotX, tickStep, ticks, type Box } from './chart'
 import { MOCK_NOT_FOUND, WeatherError, fetchWeather } from './data'
 import { hourLabel, placeName, range24, startsDay, wind } from './format'
 import mock from './mock.json'
@@ -34,6 +34,13 @@ describe('chart geometry', () => {
   it('breaks the line at missing values', () => {
     const d = linePath([1, 2, null, 4], (i) => i, (v) => v)
     expect(d).toBe('M0.0,1.0L1.0,2.0M3.0,4.0')
+  })
+  it('slides a label off a day name to the nearer free side, inside the plot', () => {
+    // A 50 px label centered at 300 overlaps a day name spanning 290 to 320.
+    expect(dodge(300, 50, [[290, 320]], 40, 400)).toBe(261) // left side is nearer
+    expect(dodge(315, 50, [[290, 320]], 40, 400)).toBe(349) // right side is nearer
+    expect(dodge(200, 50, [[290, 320]], 40, 400)).toBe(200) // already clear
+    expect(dodge(30, 50, [], 40, 400)).toBe(65) // kept inside the plot
   })
 })
 
