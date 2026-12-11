@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { linePath, linear, nearestIndex, niceDomain, slotWidth, slotX, tickStep, ticks, type Box } from '@/lib/chart'
+import { dodge, linePath, linear, nearestIndex, niceDomain, slotWidth, slotX, tickStep, ticks, type Box } from '@/lib/chart'
 import { dayLabel, deg, hourLabel, modelTemps, pct, startsDay, temp } from '@/lib/format'
 import type { Unit, Weather } from '@/lib/types'
 
@@ -52,6 +52,15 @@ export function HourlyChart({ wx, unit }: { wx: Weather; unit: Unit }) {
   const hiI = known.length ? temps.indexOf(Math.max(...known)) : -1
   const loI = known.length ? temps.indexOf(Math.min(...known)) : -1
   const dry = hours.every((h) => !h.precip_pct)
+
+  // Day names along the bottom of the temperature plot, with their approximate spans (12px bold
+  // caps run about 9px a character) so the direct labels can stay off them.
+  const dayY = TEMP_H - tBox.bottom - 6
+  const days = hours.flatMap((hr, i) => {
+    if (i !== 0 && !startsDay(hours, i, tz)) return []
+    const text = dayLabel(hr.start, tz)
+    return [{ i, text, x: (i === 0 ? left : x(i) - sw / 2) + 5, w: text.length * 9 }]
+  })
 
   const move = (e: PointerEvent<SVGRectElement>) => {
     const r = e.currentTarget.ownerSVGElement!.getBoundingClientRect()
@@ -118,18 +127,20 @@ export function HourlyChart({ wx, unit }: { wx: Weather; unit: Unit }) {
               ))}
               <path className="temp-line" d={linePath(temps, x, yT)} data-testid="temp-line" />
               {hasModel && <path className="model-line" d={linePath(model, x, yT)} data-testid="model-line" />}
-              {hours.map((hr, i) =>
-                i === 0 || startsDay(hours, i, tz) ? (
-                  <text key={`day${i}`} className="day-label" x={(i === 0 ? left : x(i) - sw / 2) + 5} y={TEMP_H - tBox.bottom - 6}>
-                    {dayLabel(hr.start, tz)}
-                  </text>
-                ) : null,
-              )}
-              {[hiI, loI].filter((i, k, a) => i >= 0 && a.indexOf(i) === k).map((i) => (
-                <text key={i} className="direct-label" x={x(i) < left + 40 ? x(i) - 4 : x(i) > width - right - 40 ? x(i) + 4 : x(i)} y={yT(temps[i]!) + (i === hiI ? -10 : 18)} textAnchor={x(i) < left + 40 ? 'start' : x(i) > width - right - 40 ? 'end' : 'middle'}>
-                  {i === hiI ? 'High' : 'Low'} {deg(temps[i])}
-                </text>
+              {days.map((d) => (
+                <text key={`day${d.i}`} className="day-label" x={d.x} y={dayY}>{d.text}</text>
               ))}
+              {[hiI, loI].filter((i, k, a) => i >= 0 && a.indexOf(i) === k).map((i) => {
+                const text = `${i === hiI ? 'High' : 'Low'} ${deg(temps[i])}`
+                const y = yT(temps[i]!) + (i === hiI ? -10 : 18)
+                // A low near the bottom lands on the day-name row; slide it clear of those names.
+                const taken = Math.abs(y - dayY) < 14 ? days.map((d): [number, number] => [d.x, d.x + d.w]) : []
+                return (
+                  <text key={i} className="direct-label" x={dodge(x(i), text.length * 7, taken, left, width - right)} y={y} textAnchor="middle">
+                    {text}
+                  </text>
+                )
+              })}
               {hover !== null && hasModel && model[hover] !== null && <circle className="model-dot" cx={x(hover)} cy={yT(model[hover]!)} r={5} />}
               {hover !== null && (
                 <>
