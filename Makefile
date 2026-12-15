@@ -115,6 +115,7 @@ image-smoke: image
 lint-deploy: $(VPY)
 	$(VPY) -m pip install -q -r deploy/requirements-dev.txt
 	$(VENV)/bin/cfn-lint deploy/aws/registry.yaml deploy/aws/app.yaml
+	$(VPY) tools/test_cost_gate.py
 	$(VPY) tools/cost_gate.py
 	bash -n deploy/aws/deploy.sh
 
