@@ -146,3 +146,11 @@ fields @timestamp, outcome, host, path, status, ms
 Delete the app stack, then the registry stack. Both buckets must be emptied first, including old
 versions in the lake. The KMS key enters a 7 to 30 day pending deletion, and anything it encrypted
 becomes unreadable after that.
+
+## Cost gate
+
+`tools/cost_gate.py` reads the templates in `deploy/aws` and fails when one adds a resource that
+bills for existing (a KMS key, a NAT gateway, a database) or a log group with no retention period.
+It runs in `make lint-deploy`, so `make verify` and CI enforce it, and in the commit hook after a
+one-time `make hooks`. To accept a charge, add the resource to `deploy/aws/cost-approved.txt` with
+the reason. The only approved charge today is the data key at $1 a month.

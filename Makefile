@@ -1,7 +1,7 @@
 # Portable Makefile. Bash (not zsh) so it runs on Linux CI and macOS alike.
 SHELL := /bin/bash
 
-.PHONY: help venv legacy legacy-check api-dev test-py lint-py fixtures model-install model-data model-select test-model lint-model mock pipeline-install pipeline-run pipeline-score test-pipeline lint-pipeline bench before-after image image-smoke lint-deploy web-install dev dev-live lint-web typecheck test-web build e2e verify clean
+.PHONY: help venv legacy legacy-check api-dev test-py lint-py fixtures model-install model-data model-select test-model lint-model mock pipeline-install pipeline-run pipeline-score test-pipeline lint-pipeline bench before-after image image-smoke lint-deploy hooks web-install dev dev-live lint-web typecheck test-web build e2e verify clean
 
 # The repo's pinned Python (.python-version), never whichever virtual environment the shell has
 # active. Falls back to python3.12, then python3, on machines without pyenv, such as Linux CI.
@@ -28,7 +28,8 @@ help:
 	@echo "make before-after   -- measure the 2025 build against the rebuild, live (about 2 minutes)"
 	@echo "make image        -- the Lambda container image (arm64), one image for the API and the pipeline"
 	@echo "make image-smoke  -- run the image under the Lambda emulator; live calls to weather.gov"
-	@echo "make lint-deploy    -- cfn-lint both CloudFormation templates; deploy steps are in docs/DEPLOY.md"
+	@echo "make lint-deploy    -- cfn-lint both CloudFormation templates plus the cost gate; deploy steps are in docs/DEPLOY.md"
+	@echo "make hooks          -- install the commit hook that runs the cost gate"
 	@echo "make web-install   -- install the front end's locked dependencies (npm ci)"
 	@echo "make dev           -- front end at http://localhost:3000 on mock data"
 	@echo "make dev-live      -- API on :8000 plus the front end on :3000, real weather"
@@ -114,7 +115,13 @@ image-smoke: image
 lint-deploy: $(VPY)
 	$(VPY) -m pip install -q -r deploy/requirements-dev.txt
 	$(VENV)/bin/cfn-lint deploy/aws/registry.yaml deploy/aws/app.yaml
+	$(VPY) tools/cost_gate.py
 	bash -n deploy/aws/deploy.sh
+
+# Point this clone's commit hook at the tracked one. Run once per clone.
+hooks:
+	ln -sf ../../.guardrails/pre-commit .git/hooks/pre-commit
+	@echo "ok hooks: .git/hooks/pre-commit -> .guardrails/pre-commit"
 
 mock: $(VPY)
 	$(VPY) tools/export_mock.py
