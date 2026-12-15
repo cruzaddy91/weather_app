@@ -1,0 +1,4 @@
+# Standing charges approved for this project. The cost gate (tools/cost_gate.py) blocks any
+# resource that bills for existing unless it is listed here.
+# Format: <template path> <LogicalId> <Type>  # reason
+deploy/aws/app.yaml DataKey AWS::KMS::Key  # $1 a month; kept as the least-privilege encryption example (Addy, 2026-12-14)

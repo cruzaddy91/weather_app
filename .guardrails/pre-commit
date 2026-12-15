@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Repo checks that run before every commit. Install once with `make hooks`.
+#
+# Cost gate: stops a CloudFormation change that adds a standing charge or a log group that never
+# expires, so a recurring bill is a decision made at commit time and not a surprise on the invoice.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+# Absolute paths: Git clients launch hooks with a minimal PATH where `python3` may not resolve.
+py=""
+for cand in /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do
+  if [[ -x "$cand" ]]; then py="$cand"; break; fi
+done
+if [[ -z "$py" ]]; then
+  echo "cost gate skipped: no python3 found" >&2
+  exit 0
+fi
+exec "$py" tools/cost_gate.py
